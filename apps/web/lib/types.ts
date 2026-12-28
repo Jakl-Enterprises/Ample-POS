@@ -146,6 +146,9 @@ export interface Member {
   status: 'active' | 'suspended';
   user: { id: string; email: string | null; displayName: string | null };
   role: { id: string; key: string; name: string };
+  /** Added by hand: signs in by picking their name and typing a PIN. */
+  signsInWithPin: boolean;
+  pinLocked: boolean;
 }
 
 export interface AuditEntry {

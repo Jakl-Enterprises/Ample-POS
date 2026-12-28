@@ -7,6 +7,8 @@ export interface AuthUser {
   subject: string;
   /** The sign-in session behind the request (built-in accounts only). */
   sessionId: string | null;
+  /** Set for a PIN sign-in: the one business this session may open. */
+  sessionTenantId?: string | null;
 }
 
 export interface TenantMembership {

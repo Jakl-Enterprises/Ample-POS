@@ -88,6 +88,7 @@ import { IdentityController } from './platform/identity.controller';
 import { InvitationsController } from './platform/invitations.controller';
 import { LocationsController } from './platform/locations.controller';
 import { MembersController } from './platform/members.controller';
+import { PinSignInController, TeamPinController } from './platform/pin.controller';
 import { ModulesController } from './platform/modules.controller';
 import { RolesController } from './platform/roles.controller';
 import { TenantController } from './platform/tenant.controller';
@@ -116,6 +117,8 @@ export class AppModule {
         ModulesController,
         LocationsController,
         RolesController,
+        TeamPinController,
+        PinSignInController,
         MembersController,
         InvitationsController,
         DevicesController,

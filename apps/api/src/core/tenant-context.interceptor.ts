@@ -18,7 +18,7 @@ import { verifyDeviceCredential } from './device-auth';
 import { from, lastValueFrom, type Observable } from 'rxjs';
 import type { AuthedRequest } from './auth.guard';
 import { Db } from './database';
-import { MODULE_KEY, NO_API_KEY, NO_TENANT_KEY, PERMISSION_KEY, PUBLIC_KEY } from './decorators';
+import { MODULE_KEY, NO_API_KEY, NO_TENANT_KEY, PERMISSION_KEY, PIN_SESSION_OK, PUBLIC_KEY } from './decorators';
 import { runWithContext, type RequestContext } from './request-context';
 import { toolSetting } from './tool-settings';
 import { PlatformAccess } from '../platform/platform-access';
@@ -59,6 +59,12 @@ export class TenantContextInterceptor implements NestInterceptor {
       if (tenantId && tenantId !== apiKey.tenantId) throw new ForbiddenException('This API key belongs to a different business');
       tenantId = apiKey.tenantId;
       if (apiKey.readOnly && !READ_METHODS.has(req.method)) throw new ForbiddenException('This API key is read-only');
+    }
+    // A PIN sign-in opens only the business the PIN belongs to.
+    if (user.sessionTenantId) {
+      if (noTenant ? !meta<boolean>(PIN_SESSION_OK) : tenantId !== user.sessionTenantId) {
+        throw new ForbiddenException({ code: 'pin_session_scope', message: 'Signed in with a PIN: this needs a sign-in with email and password' });
+      }
     }
     if (!noTenant && (!tenantId || !UUID.test(tenantId))) {
       throw new BadRequestException('X-Tenant-Id header with a business id is required');

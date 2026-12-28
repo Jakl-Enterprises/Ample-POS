@@ -293,6 +293,34 @@ export const tenantCounters = pgTable(
   (t) => [primaryKey({ columns: [t.tenantId, t.name] })],
 );
 
+/** PIN for a team member added by hand (migration 0051). Only the hash is kept. */
+export const memberPins = pgTable(
+  'member_pins',
+  {
+    tenantId: uuid('tenant_id').notNull(),
+    userId: uuid('user_id').notNull(),
+    pinHash: text('pin_hash').notNull(),
+    mustChange: boolean('must_change').notNull().default(true),
+    failedAttempts: integer('failed_attempts').notNull().default(0),
+    lockedUntil: timestamp('locked_until', { withTimezone: true }),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.userId] })],
+);
+
+/** A location's staff sign-in page; only the link code's hash is kept. */
+export const pinSigninLinks = pgTable(
+  'pin_signin_links',
+  {
+    tenantId: uuid('tenant_id').notNull(),
+    locationId: uuid('location_id').notNull(),
+    codeHash: text('code_hash').notNull(),
+    createdBy: uuid('created_by'),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.locationId] })],
+);
+
 /** A cart parked at the register; any register at the location can resume it. */
 export const heldSales = pgTable('held_sales', {
   id: uuid('id').primaryKey().defaultRandom(),

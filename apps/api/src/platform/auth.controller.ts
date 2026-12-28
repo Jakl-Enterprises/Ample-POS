@@ -20,7 +20,7 @@ import { z } from 'zod';
 import { ACCOUNT_DISABLED, AuthService, newToken, SESSION_DAYS, splitToken, sha256 } from '../core/auth.service';
 import { APP_CONFIG, type AppConfig } from '../core/config';
 import { Db } from '../core/database';
-import { NoTenant, Public } from '../core/decorators';
+import { NoTenant, PinSessionOk, Public } from '../core/decorators';
 import { EmailVerification } from '../core/email-verification';
 import { Mailer } from '../core/mailer';
 import { TwoFactor } from '../core/two-factor';
@@ -158,6 +158,7 @@ export class AuthController {
   }
 
   @NoTenant()
+  @PinSessionOk()
   @Post('logout')
   @HttpCode(200)
   async logout() {
@@ -167,6 +168,7 @@ export class AuthController {
 
   /** Signs out every device, including this one. */
   @NoTenant()
+  @PinSessionOk()
   @Post('logout-all')
   @HttpCode(200)
   async logoutAll() {

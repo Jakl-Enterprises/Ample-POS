@@ -19,6 +19,7 @@ devices and an audit trail.
 | 5 | Shopify sync (mappings, field ownership, webhooks, reconciliation) | **Done** |
 | 5 | WooCommerce sync (same model as Shopify, one stock location) | **Done** |
 | 6 | Time clock, tasks, scheduling, reporting | **Done** |
+| 6 | Team members added by hand, with PIN sign-in and clock-in | **Done** |
 | 7 | Subscription billing tied to enabled modules | **Done** |
 | 8 | Customers: profiles, purchase history, receipts to the customer | **Done** |
 | 9 | Loyalty rewards: points on spending, rewards at the register | **Done** |
@@ -613,6 +614,32 @@ field) to an address the phone can reach, such as your machine's LAN IP.
   *members.manage*) can create a one-time reset link on the Team page, valid 24
   hours, but only for members who belong to no other business, so one business
   can never take over an account used elsewhere. Resetting signs out every device.
+
+### Team members with a PIN
+
+The Team page has two tabs. **Invite** is the email invitation above. **Add**
+creates someone by hand, for people without an email: a name, a role (any role
+except Owner) and a starting PIN like 1234.
+
+- **Signing in.** Each location gets its own staff sign-in link (Team → Add →
+  *Make link*), meant to be bookmarked on that location's computer or tablet.
+  People tap their name, type their PIN and land on *Clock in / out*, with that
+  location chosen; *Done, sign out* returns to the names for the next person.
+  The link works from anywhere. It holds 32 random bytes and only its hash is
+  stored, so it is shown once; *Make a new link* stops the old one.
+- **First sign-in.** A PIN a manager chose can't be used as is: the person
+  must choose their own (4 to 8 digits, not one digit repeated and not a run
+  like 1234 or 9876) before they are signed in.
+- **Guessing.** 5 wrong PINs in a row lock that person for 15 minutes; 10 lock
+  them until a manager sets a new starting PIN on the Team page, which also
+  signs them out. Per address and per link there are further limits (30 and
+  100 wrong PINs per 15 minutes). PINs are stored as scrypt hashes like
+  passwords, never logged, and locks are in the audit log.
+- **What a PIN opens.** A PIN sign-in lasts 12 hours and opens only the
+  business it belongs to, with the person's role. It can't create a business,
+  accept an invitation, or touch password or two-step settings. Suspending
+  someone ends their PIN sign-ins at once. PIN members can't be made owners:
+  owner powers stay behind an email and password.
 
 ## Card payments (merchant setup)
 
