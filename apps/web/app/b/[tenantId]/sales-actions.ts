@@ -106,16 +106,34 @@ export interface QuickKeyItem {
 }
 
 export interface QuickKeys {
-  categories: { name: string; count: number }[];
-  favourites: number;
+  /** The register's buttons, in the business's order. */
   items: QuickKeyItem[];
-  /** The tab holds more products than the grid shows. */
+  /** More buttons than the register shows (200). */
   more: boolean;
 }
 
-/** The register's tap grid: Favourites, or one category's products. */
-export async function quickKeys(tenantId: string, category?: string): Promise<Result<QuickKeys>> {
-  return call(() => api<QuickKeys>(`/catalog/quick-keys${category ? `?category=${encodeURIComponent(category)}` : ''}`, { tenantId }));
+/** The register's product buttons. */
+export async function quickKeys(tenantId: string): Promise<Result<QuickKeys>> {
+  return call(() => api<QuickKeys>('/catalog/quick-keys', { tenantId }));
+}
+
+/** Sets the register's buttons: exactly these products, in this order (needs `catalog.manage`). */
+export async function saveQuickKeys(tenantId: string, productIds: string[]): Promise<Result<QuickKeys>> {
+  return call(() => api<QuickKeys>('/catalog/quick-keys', { tenantId, method: 'PUT', body: { productIds } }));
+}
+
+/** Active products matching a search, to add as register buttons. */
+export async function findButtonProducts(tenantId: string, search: string): Promise<Result<QuickKeyItem[]>> {
+  return call(async () => {
+    type Listed = { id: string; name: string; variants: (QuickKeyItem['variants'][number] & { status: string })[] };
+    const res = await api<{ products: Listed[] }>(
+      `/catalog/products?search=${encodeURIComponent(search.trim())}&limit=20`,
+      { tenantId },
+    );
+    return res.products
+      .map((p) => ({ id: p.id, name: p.name, variants: p.variants.filter((v) => v.status === 'active').map(({ id, name, sku, priceMinor }) => ({ id, name, sku, priceMinor })) }))
+      .filter((p) => p.variants.length > 0);
+  });
 }
 
 export async function createSale(

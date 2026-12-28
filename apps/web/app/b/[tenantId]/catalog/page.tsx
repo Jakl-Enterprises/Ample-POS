@@ -99,7 +99,7 @@ export default async function CatalogPage({
             <input type="checkbox" name="trackInventory" value="off" /> Don’t track stock (services, gift wrap…)
           </label>
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" name="quickKey" /> Show on the register’s Favourites tab
+            <input type="checkbox" name="quickKey" /> Button on the register
           </label>
           <button className="btn">Create product</button>
         </ActionForm>

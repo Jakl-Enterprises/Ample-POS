@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   ConflictException,
   Controller,
@@ -8,10 +9,11 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
 } from '@nestjs/common';
 import { schema } from '@pos/db';
-import { and, asc, eq, ilike, inArray, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, ilike, inArray, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { Db } from '../core/database';
 import { RequireModule, RequirePermission } from '../core/decorators';
@@ -49,10 +51,15 @@ const updateProductBody = z.object({
   quickKey: z.boolean().optional(),
 });
 
-/** The register's tap grid: Favourites (no category) or one category's products. */
-const quickKeysQuery = z.object({ category: z.string().trim().min(1).max(100).optional() });
-/** Most products one grid tab shows; a bigger category is better searched. */
+/** Most buttons the register shows. */
 const QUICK_KEYS_LIMIT = 200;
+/** The register's buttons, in order: every product with a button, and only those. */
+const quickKeysBody = z.object({
+  productIds: z
+    .array(z.string().uuid())
+    .max(QUICK_KEYS_LIMIT)
+    .refine((ids) => new Set(ids).size === ids.length, 'Each product can have one button'),
+});
 
 const updateVariantBody = z.object({
   version: z.number().int().positive(),
@@ -79,6 +86,9 @@ const listQuery = z.object({
 });
 
 type VariantInput = z.infer<typeof variantInput>;
+
+/** The place after the business's last register button (row-level security keeps it to this business). */
+const NEXT_BUTTON = sql<number>`(select coalesce(max(b.quick_key_position) + 1, 0) from products b where b.quick_key)`;
 
 function assertUniqueBarcodes(variants: { barcodes?: string[] }[]): void {
   const all = variants.flatMap((v) => v.barcodes ?? []);
@@ -123,32 +133,20 @@ export class CatalogController {
   }
 
   /**
-   * For the register's tap grid. Always returns the categories (with how many active products
-   * each has) and how many products are favourites. `items` are the favourites, or with
-   * `category`, that category's products, each with its active variants. At most 200 a tab.
+   * The register's buttons: the products the business chose, in its order, each with its
+   * active variants. Archived products, and ones with no variant left to sell, drop out.
    */
   @RequirePermission('catalog.read')
   @Get('quick-keys')
-  async quickKeys(@Query(new ZodPipe(quickKeysQuery)) q: z.infer<typeof quickKeysQuery>) {
+  async quickKeys() {
     const p = schema.products;
     const v = schema.productVariants;
-    const active = eq(p.status, 'active');
     const sellable = sql`exists (select 1 from product_variants pv where pv.product_id = ${p.id} and pv.status = 'active')`;
-    const categories = await this.db.tx
-      .select({ name: p.category, count: sql<number>`count(*)::int` })
-      .from(p)
-      .where(and(active, sellable, sql`${p.category} is not null`))
-      .groupBy(p.category)
-      .orderBy(asc(sql`lower(${p.category})`));
-    const [{ favourites } = { favourites: 0 }] = await this.db.tx
-      .select({ favourites: sql<number>`count(*)::int` })
-      .from(p)
-      .where(and(active, sellable, eq(p.quickKey, true)));
     const products = await this.db.tx
       .select({ id: p.id, name: p.name, category: p.category })
       .from(p)
-      .where(and(active, sellable, q.category ? eq(p.category, q.category) : eq(p.quickKey, true)))
-      .orderBy(asc(sql`lower(${p.name})`), asc(p.id))
+      .where(and(eq(p.status, 'active'), sellable, eq(p.quickKey, true)))
+      .orderBy(sql`${p.quickKeyPosition} asc nulls last`, asc(sql`lower(${p.name})`), asc(p.id))
       .limit(QUICK_KEYS_LIMIT + 1);
     const shown = products.slice(0, QUICK_KEYS_LIMIT);
     const variants = shown.length
@@ -159,11 +157,41 @@ export class CatalogController {
           .orderBy(asc(v.position), asc(v.createdAt), asc(v.id))
       : [];
     return {
-      categories: categories.map((c) => ({ name: c.name!, count: c.count })),
-      favourites,
       items: shown.map((x) => ({ ...x, variants: variants.filter((vr) => vr.productId === x.id).map(({ productId: _, ...vr }) => vr) })),
       more: products.length > QUICK_KEYS_LIMIT,
     };
+  }
+
+  /**
+   * Sets the register's buttons: exactly these products, in this order. Products left out
+   * lose their button. Only active products of this business can have one.
+   */
+  @RequirePermission('catalog.manage')
+  @Put('quick-keys')
+  async setQuickKeys(@Body(new ZodPipe(quickKeysBody)) body: z.infer<typeof quickKeysBody>) {
+    const p = schema.products;
+    const ids = body.productIds;
+    if (ids.length) {
+      // Row-level security limits this to the business's own products.
+      const found = await this.db.tx
+        .select({ id: p.id })
+        .from(p)
+        .where(and(inArray(p.id, ids), eq(p.status, 'active')));
+      if (found.length !== ids.length) throw new BadRequestException('Some of those products are archived or no longer exist. Reload and try again.');
+    }
+    // A changed button bumps the product's version, so an older copy of its page can't undo it.
+    await this.db.tx
+      .update(p)
+      .set({ quickKey: false, quickKeyPosition: null, version: sql`${p.version} + 1`, updatedAt: new Date() })
+      .where(and(eq(p.quickKey, true), ids.length ? notInArray(p.id, ids) : undefined));
+    for (const [position, id] of ids.entries()) {
+      await this.db.tx
+        .update(p)
+        .set({ quickKey: true, quickKeyPosition: position, version: sql`${p.version} + 1`, updatedAt: new Date() })
+        .where(and(eq(p.id, id), sql`(not ${p.quickKey} or ${p.quickKeyPosition} is distinct from ${position})`));
+    }
+    await this.events.audit('register_buttons.updated', { type: 'tenant', id: currentTenant().tenantId }, { productIds: ids });
+    return this.quickKeys();
   }
 
   @RequirePermission('catalog.read')
@@ -236,7 +264,14 @@ export class CatalogController {
     const { tenantId } = currentTenant();
     const [product] = await this.db.tx
       .insert(schema.products)
-      .values({ tenantId, name: body.name, description: body.description ?? null, category: body.category ?? null, quickKey: body.quickKey })
+      .values({
+        tenantId,
+        name: body.name,
+        description: body.description ?? null,
+        category: body.category ?? null,
+        quickKey: body.quickKey,
+        quickKeyPosition: body.quickKey ? NEXT_BUTTON : null,
+      })
       .returning();
     for (const [position, variant] of body.variants.entries()) {
       await this.insertVariant(product!.id, variant, position);
@@ -252,7 +287,15 @@ export class CatalogController {
     const p = schema.products;
     const [updated] = await this.db.tx
       .update(p)
-      .set({ ...fields, version: sql`${p.version} + 1`, updatedAt: new Date() })
+      .set({
+        ...fields,
+        // Ticking "button on the register" puts it last; clearing it takes it off. Already on: it stays where it is.
+        ...(fields.quickKey === undefined
+          ? {}
+          : { quickKeyPosition: fields.quickKey ? sql`case when ${p.quickKey} then ${p.quickKeyPosition} else ${NEXT_BUTTON} end` : null }),
+        version: sql`${p.version} + 1`,
+        updatedAt: new Date(),
+      })
       .where(and(eq(p.id, id), eq(p.version, version)))
       .returning({ id: p.id });
     if (!updated) await this.versionConflict(() => this.findProduct(id));
