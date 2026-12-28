@@ -84,7 +84,8 @@ export async function addCustomer(tenantId: string, _: ActionState, form: FormDa
 export async function updateCustomer(tenantId: string, customerId: string, _: ActionState, form: FormData): Promise<ActionState> {
   return attempt(async () => {
     await api(`/customers/${customerId}`, { tenantId, method: 'PATCH', body: { ...fields(form), note: String(form.get('note') ?? '') } });
-    revalidatePath(`/b/${tenantId}/customers/${customerId}`);
+    // The list and its panel as well as the customer's own page.
+    revalidatePath(`/b/${tenantId}/customers`, 'layout');
     return { ok: 'Saved' };
   });
 }
