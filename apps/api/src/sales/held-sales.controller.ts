@@ -24,6 +24,20 @@ const holdBody = z.object({
 type Line = z.infer<typeof saleLine>;
 
 /**
+ * What in a held sale only the web register can ring up, or null if the tablet
+ * register can resume it whole. The tablet sells catalog items at their price,
+ * plus payments on account; it has no custom items, gift cards, typed prices or
+ * line discounts, so it must not take such a sale off hold and lose those lines.
+ */
+export function webOnlyReason(lines: Line[]): string | null {
+  if (lines.some((l) => 'custom' in l)) return 'a custom item';
+  if (lines.some((l) => 'giftCard' in l)) return 'a gift card';
+  if (lines.some((l) => 'variantId' in l && l.unitPriceMinor !== undefined)) return 'a changed price';
+  if (lines.some((l) => ('variantId' in l && l.discountMinor > 0))) return 'a discount';
+  return null;
+}
+
+/**
  * Parking a cart at the register to serve the next customer, and bringing it back.
  * Held sales belong to a location: any register open there sees and can resume them.
  * Resuming deletes the held sale in the same statement that reads it, so two
@@ -53,13 +67,14 @@ export class HeldSalesController {
         customerName: schema.customers.name,
         heldBy: schema.users.displayName,
         heldByEmail: schema.users.email,
+        lines: h.lines,
       })
       .from(h)
       .leftJoin(schema.customers, eq(schema.customers.id, h.customerId))
       .leftJoin(schema.users, eq(schema.users.id, h.heldBy))
       .where(eq(h.locationId, register.locationId))
       .orderBy(asc(h.createdAt), asc(h.id));
-    return rows.map(({ heldByEmail, ...r }) => ({ ...r, heldBy: r.heldBy ?? heldByEmail }));
+    return rows.map(({ heldByEmail, lines, ...r }) => ({ ...r, heldBy: r.heldBy ?? heldByEmail, webOnly: webOnlyReason(lines as Line[]) }));
   }
 
   @RequirePermission('pos.sell')

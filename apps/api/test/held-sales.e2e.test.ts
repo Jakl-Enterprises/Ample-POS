@@ -57,7 +57,7 @@ describe('Holding and resuming sales', () => {
     expect(held).toMatchObject({ label: 'Blue jacket guy', itemCount: 5 });
 
     const list = (await owner.get('/registers/held').expect(200)).body;
-    expect(list).toEqual([expect.objectContaining({ id: held.id, label: 'Blue jacket guy', itemCount: 5, customerName: 'Ana' })]);
+    expect(list).toEqual([expect.objectContaining({ id: held.id, label: 'Blue jacket guy', itemCount: 5, customerName: 'Ana', webOnly: 'a gift card' })]);
 
     // The price changed while it was parked: the cart comes back at today's price.
     const v = (await owner.get(`/catalog/products/${small.productId}`).expect(200)).body.variants[0];
@@ -96,6 +96,27 @@ describe('Holding and resuming sales', () => {
 
     const audit = await adminSql()`select action from audit_log where target_id = ${held.id} order by created_at`;
     expect(audit.map((r) => r.action)).toEqual(['sale.held', 'sale.resumed']);
+  });
+
+  it('tells the tablet register which held sales only the web register can ring up', async () => {
+    const { owner, small, sock, ana } = await shop();
+    const hold = async (label: string, lines: unknown[]) =>
+      (await owner.post('/registers/held', { label, customerId: ana, lines }).expect(201)).body.id as string;
+    await hold('plain', [{ variantId: small.id, quantity: 2 }, { variantId: sock.id, quantity: 1, discountMinor: 0 }, { accountPayment: { amountMinor: 500 } }]);
+    await hold('custom', [{ custom: { description: 'Alteration', unitPriceMinor: 1500, quantity: 1 } }]);
+    await hold('gift', [{ variantId: sock.id, quantity: 1 }, { giftCard: { amountMinor: 2500 } }]);
+    await hold('price', [{ variantId: small.id, quantity: 1, unitPriceMinor: 1800 }]);
+    await hold('discount', [{ variantId: small.id, quantity: 1, discountMinor: 200 }]);
+    const list = (await owner.get('/registers/held').expect(200)).body as { label: string; webOnly: string | null }[];
+    expect(list.map((h) => [h.label, h.webOnly])).toEqual([
+      ['plain', null],
+      ['custom', 'a custom item'],
+      ['gift', 'a gift card'],
+      ['price', 'a changed price'],
+      ['discount', 'a discount'],
+    ]);
+    // The stored lines themselves are never listed.
+    expect(list[0]).not.toHaveProperty('lines');
   });
 
   it('keeps typed prices and custom items, but only for a cashier allowed to use them', async () => {

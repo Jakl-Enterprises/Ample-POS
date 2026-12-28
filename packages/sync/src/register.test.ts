@@ -464,3 +464,60 @@ describe('register buttons', () => {
     ]);
   });
 });
+
+describe('Checkout held sales', () => {
+  const fake = (handler: (method: string, path: string, body: Record<string, unknown>) => [unknown, number?]) => {
+    const calls: { method: string; path: string; body: Record<string, unknown> }[] = [];
+    const impl = (async (url: string, init?: RequestInit) => {
+      const call = { method: init?.method ?? 'GET', path: new URL(url).pathname, body: init?.body ? JSON.parse(String(init.body)) : {} };
+      calls.push(call);
+      const [body, status = 200] = handler(call.method, call.path, call.body);
+      return new Response(status === 204 ? null : JSON.stringify(body), { status });
+    }) as unknown as typeof fetch;
+    return { calls, checkout: new Checkout(new ApiClient({ baseUrl: 'http://pos.test', fetch: impl }), () => 'id') };
+  };
+
+  it('holds the cart with its customer and a trimmed label', async () => {
+    const { calls, checkout } = fake(() => [{ id: 'h-1' }, 201]);
+    const cart = Cart.empty().add(variant('tee', 2000), 2).add(variant('mug', 1200)).withAccountPayment(500);
+    await checkout.holdSale(cart, 'c-1', '  Blue jacket  ');
+    expect(calls[0]).toEqual({
+      method: 'POST',
+      path: '/registers/held',
+      body: {
+        label: 'Blue jacket',
+        customerId: 'c-1',
+        lines: [{ variantId: 'tee', quantity: 2 }, { variantId: 'mug', quantity: 1 }, { accountPayment: { amountMinor: 500 } }],
+      },
+    });
+    await checkout.holdSale(Cart.empty().add(variant('mug', 1200)), null, '   ');
+    expect(calls[1]!.body).toEqual({ customerId: null, lines: [{ variantId: 'mug', quantity: 1 }] });
+  });
+
+  it('resumes into a cart at today’s prices, with the customer', async () => {
+    const { calls, checkout } = fake(() => [
+      {
+        label: 'Blue jacket',
+        customer: { id: 'c-1', name: 'Ana', email: null, phone: null },
+        items: [{ key: 'tee', variantId: 'tee', label: 'Tee — Large', sku: null, priceMinor: 2100, quantity: 2, discountMinor: 0 }],
+        giftCards: [],
+        accountPaymentMinor: 500,
+        dropped: 1,
+      },
+      201,
+    ]);
+    const r = await checkout.resumeHeldSale('h-1');
+    expect(calls[0]!.path).toBe('/registers/held/h-1/resume');
+    expect(r.cart.lines).toEqual([{ variantId: 'tee', label: 'Tee — Large', unitMinor: 2100, quantity: 2 }]);
+    expect(r.cart.accountPaymentMinor).toBe(500);
+    expect(r.cart.subtotalMinor).toBe(4200);
+    expect([r.customer?.name, r.label, r.dropped]).toEqual(['Ana', 'Blue jacket', 1]);
+  });
+
+  it('discards, and reports a sale another register already took', async () => {
+    const { calls, checkout } = fake((method) => (method === 'DELETE' ? [null, 204] : [{ message: 'That held sale is gone. Another register may have resumed it.' }, 404]));
+    await checkout.discardHeldSale('h-1');
+    expect(calls[0]).toMatchObject({ method: 'DELETE', path: '/registers/held/h-1' });
+    await expect(checkout.resumeHeldSale('h-2')).rejects.toThrow('Another register may have resumed it');
+  });
+});

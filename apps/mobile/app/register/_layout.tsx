@@ -10,6 +10,7 @@ export default function RegisterLayout() {
         <Stack.Screen name="reader" options={{ title: 'Card reader' }} />
         <Stack.Screen name="customer" options={{ title: 'Customer', presentation: 'modal' }} />
         <Stack.Screen name="close" options={{ title: 'Close register' }} />
+        <Stack.Screen name="held" options={{ title: 'Held sales', headerBackTitle: 'Register' }} />
         <Stack.Screen name="return" options={{ title: 'Return', headerBackTitle: 'Register' }} />
       </Stack>
     </RegisterProvider>
