@@ -36,6 +36,7 @@ const createProductBody = z.object({
   name: z.string().trim().min(1).max(200),
   description: optionalText(5000),
   category: optionalText(100),
+  quickKey: z.boolean().default(false),
   variants: z.array(variantInput).min(1).max(100),
 });
 
@@ -45,7 +46,13 @@ const updateProductBody = z.object({
   description: optionalText(5000),
   category: optionalText(100),
   status: z.enum(['active', 'archived']).optional(),
+  quickKey: z.boolean().optional(),
 });
+
+/** The register's tap grid: Favourites (no category) or one category's products. */
+const quickKeysQuery = z.object({ category: z.string().trim().min(1).max(100).optional() });
+/** Most products one grid tab shows; a bigger category is better searched. */
+const QUICK_KEYS_LIMIT = 200;
 
 const updateVariantBody = z.object({
   version: z.number().int().positive(),
@@ -113,6 +120,50 @@ export class CatalogController {
       .limit(q.limit)
       .offset(q.offset);
     return { products: await this.withVariants(rows), nextOffset: rows.length === q.limit ? q.offset + q.limit : null };
+  }
+
+  /**
+   * For the register's tap grid. Always returns the categories (with how many active products
+   * each has) and how many products are favourites. `items` are the favourites, or with
+   * `category`, that category's products, each with its active variants. At most 200 a tab.
+   */
+  @RequirePermission('catalog.read')
+  @Get('quick-keys')
+  async quickKeys(@Query(new ZodPipe(quickKeysQuery)) q: z.infer<typeof quickKeysQuery>) {
+    const p = schema.products;
+    const v = schema.productVariants;
+    const active = eq(p.status, 'active');
+    const sellable = sql`exists (select 1 from product_variants pv where pv.product_id = ${p.id} and pv.status = 'active')`;
+    const categories = await this.db.tx
+      .select({ name: p.category, count: sql<number>`count(*)::int` })
+      .from(p)
+      .where(and(active, sellable, sql`${p.category} is not null`))
+      .groupBy(p.category)
+      .orderBy(asc(sql`lower(${p.category})`));
+    const [{ favourites } = { favourites: 0 }] = await this.db.tx
+      .select({ favourites: sql<number>`count(*)::int` })
+      .from(p)
+      .where(and(active, sellable, eq(p.quickKey, true)));
+    const products = await this.db.tx
+      .select({ id: p.id, name: p.name, category: p.category })
+      .from(p)
+      .where(and(active, sellable, q.category ? eq(p.category, q.category) : eq(p.quickKey, true)))
+      .orderBy(asc(sql`lower(${p.name})`), asc(p.id))
+      .limit(QUICK_KEYS_LIMIT + 1);
+    const shown = products.slice(0, QUICK_KEYS_LIMIT);
+    const variants = shown.length
+      ? await this.db.tx
+          .select({ id: v.id, productId: v.productId, name: v.name, sku: v.sku, priceMinor: v.priceMinor })
+          .from(v)
+          .where(and(inArray(v.productId, shown.map((x) => x.id)), eq(v.status, 'active')))
+          .orderBy(asc(v.position), asc(v.createdAt), asc(v.id))
+      : [];
+    return {
+      categories: categories.map((c) => ({ name: c.name!, count: c.count })),
+      favourites,
+      items: shown.map((x) => ({ ...x, variants: variants.filter((vr) => vr.productId === x.id).map(({ productId: _, ...vr }) => vr) })),
+      more: products.length > QUICK_KEYS_LIMIT,
+    };
   }
 
   @RequirePermission('catalog.read')
@@ -185,7 +236,7 @@ export class CatalogController {
     const { tenantId } = currentTenant();
     const [product] = await this.db.tx
       .insert(schema.products)
-      .values({ tenantId, name: body.name, description: body.description ?? null, category: body.category ?? null })
+      .values({ tenantId, name: body.name, description: body.description ?? null, category: body.category ?? null, quickKey: body.quickKey })
       .returning();
     for (const [position, variant] of body.variants.entries()) {
       await this.insertVariant(product!.id, variant, position);

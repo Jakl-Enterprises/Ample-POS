@@ -119,6 +119,11 @@ suppliers.
   items archived meanwhile are left out and the register says so) or *Discard* it.
   Resuming removes it at once, so two registers can't both take it. Up to 50 per
   location. Holding, resuming and discarding are in the audit log.
+- **Quick keys.** Under the search box, the web register shows tappable product
+  buttons: a *Favourites* tab (tick *Show on the register's Favourites tab* on a
+  product) and one tab per category. A product with several variants opens its
+  options; one with a single variant goes straight into the cart. Up to 200
+  products a tab; archived products and variants are left out.
 - **Sales.** The server prices every sale from the catalog. Prices are entered
   before tax; each location has a sales tax rate, and tax is rounded per line.
   Line discounts need `pos.discount`. A sale completes once its payments cover
