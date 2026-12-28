@@ -17,6 +17,7 @@ devices and an audit trail.
 | 4 | POS checkout, refunds, registers, card payments (simulated + Stripe server side) | **Done** |
 | 4b | Native register app with the Stripe Terminal reader SDK | **Done** |
 | 5 | Shopify sync (mappings, field ownership, webhooks, reconciliation) | **Done** |
+| 5 | WooCommerce sync (same model as Shopify, one stock location) | **Done** |
 | 6 | Time clock, tasks, scheduling, reporting | **Done** |
 | 7 | Subscription billing tied to enabled modules | **Done** |
 | 8 | Customers: profiles, purchase history, receipts to the customer | **Done** |
@@ -325,6 +326,38 @@ Turn on **Website sync**, then connect a store from the Website sync page.
 
 Credentials are encrypted with `SECRETS_KEY` (AES-256-GCM) and never returned
 by the API. Written against Shopify Admin API version 2026-10.
+
+## WooCommerce sync
+
+The same Website sync page connects a WooCommerce store (one Shopify and one
+WooCommerce store per business can be connected at once). It works like
+Shopify sync:
+
+| Data | Source | What happens |
+|---|---|---|
+| Product names, variations, SKUs, GTINs, regular prices | WooCommerce | Imported into Ample POS (matched by SKU first). Grouped and external products are skipped |
+| Stock | Ample POS | Our on-hand count at the chosen location is sent to WooCommerce's stock quantity |
+| Paid online orders (processing, on hold, completed) | WooCommerce | Recorded as sales at that location; a cancelled order puts the stock back |
+
+- *One location.* WooCommerce keeps one stock count per item, so the business
+  chooses which Ample POS location the website shows. Nothing is sent until one
+  is chosen.
+- *No compare-and-swap in WooCommerce,* so each update first reads the store's
+  count. If it moved since our last update (usually an online order not yet
+  recorded) the update waits for the retry a little later. A change made in
+  the gap between that read and the write can still be overwritten.
+- *Starting stock.* The first time an item is linked and Ample POS has no
+  stock record, WooCommerce's count is adopted rather than overwritten with zero.
+- *Connecting.* In WordPress: WooCommerce → Settings → Advanced → REST API →
+  Add key, with Read/Write permission. The store must use https. Ample POS
+  refuses addresses that are IP addresses or resolve to private networks, follows
+  no redirects, and limits time and size per request.
+- *Webhooks* ("Turn on live updates") are created for product and order topics,
+  signed with a secret Ample POS makes for the connection; deliveries are
+  verified (HMAC-SHA256), de-duplicated, rate-limited, and the worker re-reads
+  the product or order from the store. Running it again repairs webhooks that
+  WooCommerce turned off after failed deliveries. Reconciliation runs on the
+  same schedule as Shopify's.
 
 ## Time clock, scheduling, tasks and reports
 
