@@ -31,6 +31,7 @@ import {
 } from '../../sales-actions';
 import { CustomerPicker } from '../customer-picker';
 import { HeldSalesPanel } from './held-sales';
+import { ReturnPanel } from './return-panel';
 import { QuickKeysPanel } from './quick-keys';
 
 interface CartLine extends CatalogHit {
@@ -52,6 +53,8 @@ interface Props {
   canDiscount: boolean;
   /** May ring up custom items and change prices (pos.price_override). */
   canOverride: boolean;
+  /** May refund: shows Return, to refund items from a past receipt. */
+  canRefund: boolean;
   /** True when payments go to the simulated processor, so the screen offers approve/decline. */
   simulatedReader: boolean;
   /** The Customers tool is on and this cashier may use it. */
@@ -70,7 +73,7 @@ interface GiftCardLine {
 /** How often to ask the processor about a card payment while waiting on the reader. */
 const CARD_POLL_MS = 2000;
 
-export function Register({ tenantId, sessionId, currency, taxRateBps, canDiscount, canOverride, simulatedReader, customers, giftCards }: Props) {
+export function Register({ tenantId, sessionId, currency, taxRateBps, canDiscount, canOverride, canRefund, simulatedReader, customers, giftCards }: Props) {
   const money = (minor: number) => formatMoney(minor, currency);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [query, setQuery] = useState('');
@@ -96,6 +99,7 @@ export function Register({ tenantId, sessionId, currency, taxRateBps, canDiscoun
   // Sales parked at this location; the hold form's label (null while it's closed).
   const [held, setHeld] = useState<HeldSaleSummary[]>([]);
   const [showHeld, setShowHeld] = useState(false);
+  const [showReturn, setShowReturn] = useState(false);
   const [holdLabel, setHoldLabel] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   // A resumed sale's payment on account, put back once the customer's balances have reloaded.
@@ -594,6 +598,11 @@ export function Register({ tenantId, sessionId, currency, taxRateBps, canDiscoun
               Custom item
             </button>
           )}
+          {canRefund && (
+            <button type="button" className="btn-secondary" aria-expanded={showReturn} onClick={() => setShowReturn(!showReturn)}>
+              Return
+            </button>
+          )}
           {held.length > 0 && (
             <button
               type="button"
@@ -644,6 +653,7 @@ export function Register({ tenantId, sessionId, currency, taxRateBps, canDiscoun
         )}
         {error && <p className="text-sm text-red-700">{error}</p>}
         {notice && <p className="text-sm text-teal-700">{notice}</p>}
+        {showReturn && <ReturnPanel tenantId={tenantId} money={money} onClose={() => setShowReturn(false)} />}
         {showHeld && (
           <HeldSalesPanel
             held={held}

@@ -135,6 +135,14 @@ suppliers.
   product) and one tab per category. A product with several variants opens its
   options; one with a single variant goes straight into the cart. Up to 200
   products a tab; archived products and variants are left out.
+- **Returns at the register** (needs `pos.refund`; Owner and Manager have it).
+  *Return* beside the search box finds a past sale by the number on its receipt
+  and lists what can still come back (each item's price, how many are left after
+  earlier refunds). Choose the items, whether they go back in stock, and a
+  reason; the money goes back the way it was paid: cash from the cashier's open
+  register, cards to the card, Interac debit on the card reader, store credit
+  and charge accounts to the customer's account. It's the same refund as on the
+  sale page, so partial returns, restocking and the audit log work the same.
 - **Sales.** The server prices every sale from the catalog. Prices are entered
   before tax; each location has a sales tax rate, and tax is rounded per line.
   Line discounts need `pos.discount`. A sale completes once its payments cover

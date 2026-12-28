@@ -11,7 +11,9 @@ interface Props {
   tenantId: string;
   saleId: string;
   currency: string;
-  lines: { id: string; description: string; remaining: number }[];
+  lines: { id: string; description: string; remaining: number; detail?: string }[];
+  /** Called after each refund is recorded (the register reloads the sale). */
+  onDone?: () => void;
 }
 
 /**
@@ -19,7 +21,7 @@ interface Props {
  * reader goes back on the reader first (the customer taps the card they paid
  * with), then the refund is recorded.
  */
-export function RefundForm({ tenantId, saleId, currency, lines }: Props) {
+export function RefundForm({ tenantId, saleId, currency, lines, onDone }: Props) {
   const router = useRouter();
   const money = (n: number) => formatMoney(n, currency);
   const [refundId, setRefundId] = useState(() => crypto.randomUUID());
@@ -42,13 +44,15 @@ export function RefundForm({ tenantId, saleId, currency, lines }: Props) {
       request.current = refund;
       const result = await submitRefund(tenantId, saleId, refund);
       if (result.ok) {
-        setOk('Refund recorded');
+        // The register says so itself, after reloading the sale.
+        if (!onDone) setOk('Refund recorded');
         setOnReader(null);
         setAttempt(null);
         setQuantities({});
         setReason('');
         setRefundId(crypto.randomUUID());
-        router.refresh();
+        if (onDone) onDone();
+        else router.refresh();
       } else if (result.onReader) {
         setOnReader(result.onReader);
         setAttempt(null);
@@ -106,7 +110,10 @@ export function RefundForm({ tenantId, saleId, currency, lines }: Props) {
       <h2 className="font-medium">Refund items</h2>
       {lines.map((l) => (
         <label key={l.id} className="flex items-center justify-between gap-3 text-sm">
-          <span>{l.description}</span>
+          <span>
+            {l.description}
+            {l.detail && <span className="ml-2 text-stone-500">{l.detail}</span>}
+          </span>
           <span className="flex items-center gap-2 text-stone-500">
             <input
               type="number"
