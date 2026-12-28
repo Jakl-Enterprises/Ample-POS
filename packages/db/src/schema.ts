@@ -171,6 +171,8 @@ export const products = pgTable('products', {
   status: text('status', { enum: ['active', 'archived'] })
     .notNull()
     .default('active'),
+  /** Shown on the register's Favourites tab. */
+  quickKey: boolean('quick_key').notNull().default(false),
   version: integer('version').notNull().default(1),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
