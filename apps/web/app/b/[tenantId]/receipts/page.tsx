@@ -21,6 +21,7 @@ export default async function ReceiptsPage({ params }: { params: Promise<{ tenan
     saleId: 'preview',
     business: { name: current.tenant.name, phone: null, website: null, footer: null },
     logo: logoSrc ? { png: '', raster: { width: 0, height: 0, data: '' } } : null,
+    receiptLogo: Boolean(current.receiptLogoUpdatedAt),
     location: {
       name: store?.name ?? 'Main Street',
       address: store?.address ?? { line1: '100 Main St', city: 'Springfield', state: 'IL', postalCode: '62701', country: 'US' },

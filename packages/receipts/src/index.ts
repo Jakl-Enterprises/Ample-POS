@@ -36,6 +36,12 @@ export interface Receipt {
   business: { name: string; phone: string | null; website: string | null; footer: string | null };
   /** The business logo, when it has one. */
   logo?: ReceiptLogo | null;
+  /**
+   * The logo is the separate receipt logo, which stands in for the business name: wherever the logo
+   * prints, the name block is left off. Where it can't print (plain text without a logo marker), the
+   * name stays, so the receipt always says whose it is.
+   */
+  receiptLogo?: boolean;
   /** The business's receipt layout (Receipts page). Without one, the default. */
   layout?: ReceiptBlock[];
   location: { name: string; address: ReceiptAddress | null; timezone: string };
@@ -187,7 +193,11 @@ function receiptParts(r: Receipt, options: { logoSrc?: string; logoMarker?: stri
       }
       case 'businessName': {
         const name = b.text ?? r.business.name;
-        parts.push({ html: `<h1>${escape(name)}</h1>`, text: (w) => [center(w)(name)] });
+        const logoShown = Boolean(r.receiptLogo && r.logo && shown.some((x) => x.type === 'logo'));
+        parts.push({
+          html: logoShown ? '' : `<h1>${escape(name)}</h1>`,
+          text: (w) => (logoShown && options.logoMarker ? [] : [center(w)(name)]),
+        });
         break;
       }
       case 'location':
@@ -250,24 +260,33 @@ function receiptParts(r: Receipt, options: { logoSrc?: string; logoMarker?: stri
       }
     }
   }
-  // Tidy dividers.
-  const tidy: Part[] = [];
-  for (const part of parts) {
-    if (part === 'divider' && (tidy.length === 0 || tidy.at(-1) === 'divider')) continue;
-    tidy.push(part);
-  }
-  while (tidy.at(-1) === 'divider') tidy.pop();
-  return tidy;
+  return parts;
 }
+
+/**
+ * Each part rendered one way (HTML or text), with empty ones dropped and then dividers tidied: none at the
+ * ends, none doubled. Tidying after rendering matters because a part can be empty in one form only (the
+ * business name, left off where the receipt logo prints).
+ */
+function renderParts<T>(parts: Part[], divider: T, render: (part: Exclude<Part, 'divider'>) => T | null): T[] {
+  const out: (T | typeof DIVIDER)[] = [];
+  for (const part of parts) {
+    const item = part === 'divider' ? DIVIDER : render(part);
+    if (item === null) continue;
+    if (item === DIVIDER && (out.length === 0 || out.at(-1) === DIVIDER)) continue;
+    out.push(item);
+  }
+  while (out.at(-1) === DIVIDER) out.pop();
+  return out.map((x) => (x === DIVIDER ? divider : (x as T)));
+}
+const DIVIDER = Symbol('divider');
 
 /**
  * A self-contained HTML receipt. Sized for 80mm receipt paper when printed
  * (and readable on a normal page or in an email).
  */
 export function receiptHtml(r: Receipt, options: { title?: string; /** Where the logo image comes from; emails pass a cid: reference. */ logoSrc?: string } = {}): string {
-  const body = receiptParts(r, options)
-    .map((part) => (part === 'divider' ? '<hr>' : part.html))
-    .join('\n');
+  const body = renderParts(receiptParts(r, options), '<hr>', (part) => part.html || null).join('\n');
   return `<!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escape(options.title ?? `${r.business.name} receipt`)}</title>
@@ -309,8 +328,11 @@ export function receiptText(
   } = {},
 ): string {
   const rule = '-'.repeat(width);
-  return receiptParts(r, options)
-    .flatMap((part) => (part === 'divider' ? [rule] : part.text(width)))
+  return renderParts(receiptParts(r, options), [rule], (part) => {
+    const lines = part.text(width);
+    return lines.length ? lines : null;
+  })
+    .flat()
     .join('\n');
 }
 
