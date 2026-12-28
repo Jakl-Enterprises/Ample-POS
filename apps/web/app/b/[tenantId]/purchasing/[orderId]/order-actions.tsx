@@ -1,13 +1,21 @@
-'use client';
+"use client";
 
-import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
-import { finishOrder } from '../../purchasing-actions';
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { finishOrder } from "../../purchasing-actions";
 
 /** Close a short order, or cancel one nothing arrived for. */
-export function OrderActions({ tenantId, orderId, action }: { tenantId: string; orderId: string; action: 'close' | 'cancel' }) {
+export function OrderActions({
+  tenantId,
+  orderId,
+  action,
+}: {
+  tenantId: string;
+  orderId: string;
+  action: "close" | "cancel";
+}) {
   const router = useRouter();
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
   return (
     <div className="space-y-1">
@@ -22,7 +30,9 @@ export function OrderActions({ tenantId, orderId, action }: { tenantId: string; 
           })
         }
       >
-        {action === 'close' ? 'Close the order: the rest isn’t coming' : 'Cancel the order'}
+        {action === "close"
+          ? "Close the order: the rest isn’t coming"
+          : "Cancel the order"}
       </button>
       {error && <p className="text-sm text-red-700">{error}</p>}
     </div>
