@@ -82,9 +82,6 @@ const TOOL_PAGE_GROUP: Record<string, NavGroup> = {
   '/sync': 'Settings',
 };
 
-/** Tool pages left out of the menus. Tasks is being retired. */
-const HIDDEN_TOOL_PAGES = new Set(['/tasks']);
-
 /** Pages that are part of every business, not of a tool. */
 const BUSINESS_PAGES: { group: NavGroup; label: string; path: string; permission?: string; alsoActive?: string[] }[] = [
   { group: 'Settings', label: 'Modules', path: '/tools', permission: 'modules.manage' },
@@ -294,7 +291,6 @@ export class TenantController {
     for (const m of MODULES) {
       if (!enabled.has(m.id)) continue;
       for (const item of m.nav.filter(visible)) {
-        if (HIDDEN_TOOL_PAGES.has(item.path)) continue;
         groups.get(TOOL_PAGE_GROUP[item.path] ?? 'Misc')!.push({ label: item.label, path: item.path, moduleId: m.id });
       }
     }

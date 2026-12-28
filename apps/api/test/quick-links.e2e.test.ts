@@ -24,7 +24,7 @@ describe('quick links', () => {
     await owner.put('/quick-links', { paths: ['/customers', '/', '/sales-history'] }).expect(200);
     expect((await owner.get('/quick-links').expect(200)).body).toEqual({ paths: ['/customers', '/', '/sales-history'], custom: true });
 
-    // Pages outside the menu, made-up pages, repeats and Tasks are refused.
+    // Pages outside the menu, made-up pages and repeats are refused.
     await owner.put('/quick-links', { paths: ['/platform'] }).expect(400);
     await owner.put('/quick-links', { paths: ['/tasks'] }).expect(400);
     await owner.put('/quick-links', { paths: ['/', '/'] }).expect(400);

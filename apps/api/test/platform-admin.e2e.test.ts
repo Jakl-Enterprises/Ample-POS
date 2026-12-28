@@ -143,24 +143,24 @@ describe('super admin dashboard', () => {
   it('switches a tool off for everyone and changes its price', async () => {
     const admin = await Client.signIn(app, adminEmail);
     const { owner } = await business();
-    await owner.put('/modules/tasks', { enabled: true }).expect(200);
+    await owner.put('/modules/scheduling', { enabled: true }).expect(200);
     try {
-      let tools = (await admin.put('/platform/tools/tasks', { available: false }).expect(200)).body;
-      expect(tools.find((t: { id: string }) => t.id === 'tasks')).toMatchObject({ available: false });
-      const mine = (await owner.get('/modules').expect(200)).body.find((m: { id: string }) => m.id === 'tasks');
+      let tools = (await admin.put('/platform/tools/scheduling', { available: false }).expect(200)).body;
+      expect(tools.find((t: { id: string }) => t.id === 'scheduling')).toMatchObject({ available: false });
+      const mine = (await owner.get('/modules').expect(200)).body.find((m: { id: string }) => m.id === 'scheduling');
       expect(mine).toMatchObject({ available: false, enabled: false });
-      await owner.get('/tasks/checklists').expect(403);
-      expect((await owner.put('/modules/tasks', { enabled: true }).expect(409)).body.code).toBe('unavailable');
-      expect((await owner.get('/tenant').expect(200)).body.enabledModules).not.toContain('tasks');
+      await owner.get('/schedule?from=2026-03-02&to=2026-03-08').expect(403);
+      expect((await owner.put('/modules/scheduling', { enabled: true }).expect(409)).body.code).toBe('unavailable');
+      expect((await owner.get('/tenant').expect(200)).body.enabledModules).not.toContain('scheduling');
 
-      await admin.put('/platform/tools/tasks', { available: true, monthlyPriceMinor: 1500 }).expect(200);
-      expect((await owner.get('/modules').expect(200)).body.find((m: { id: string }) => m.id === 'tasks')).toMatchObject({ available: true, enabled: true, monthlyPriceMinor: 1500 });
-      expect((await owner.get('/billing').expect(200)).body.lines).toEqual(expect.arrayContaining([expect.objectContaining({ moduleId: 'tasks', unitMinor: 1500, totalMinor: 1500 })]));
-      tools = (await admin.put('/platform/tools/tasks', { monthlyPriceMinor: null }).expect(200)).body;
-      expect(tools.find((t: { id: string }) => t.id === 'tasks')).toMatchObject({ monthlyPriceMinor: 499, priceOverridden: false });
+      await admin.put('/platform/tools/scheduling', { available: true, monthlyPriceMinor: 1500 }).expect(200);
+      expect((await owner.get('/modules').expect(200)).body.find((m: { id: string }) => m.id === 'scheduling')).toMatchObject({ available: true, enabled: true, monthlyPriceMinor: 1500 });
+      expect((await owner.get('/billing').expect(200)).body.lines).toEqual(expect.arrayContaining([expect.objectContaining({ moduleId: 'scheduling', unitMinor: 1500, totalMinor: 1500 })]));
+      tools = (await admin.put('/platform/tools/scheduling', { monthlyPriceMinor: null }).expect(200)).body;
+      expect(tools.find((t: { id: string }) => t.id === 'scheduling')).toMatchObject({ monthlyPriceMinor: 499, priceOverridden: false });
       await app.get(OutboxWorker).runOnce();
     } finally {
-      await admin.put('/platform/tools/tasks', { available: true, monthlyPriceMinor: null }).expect(200);
+      await admin.put('/platform/tools/scheduling', { available: true, monthlyPriceMinor: null }).expect(200);
     }
   });
 

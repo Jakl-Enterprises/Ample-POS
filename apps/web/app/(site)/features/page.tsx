@@ -15,7 +15,6 @@ const DETAILS: Record<string, string[]> = {
   'gift-cards': ['Sell and reload at the register', 'Take as payment, alone or split', 'Balance lookups any time'],
   'time-clock': ['Clock in and out at the register', 'Breaks and timecard approval', 'Hours ready for payroll'],
   scheduling: ['Shifts for each store', 'Staff availability', 'Publish the schedule for your team'],
-  tasks: ['Opening and closing checklists', 'Assign to people or roles', 'A record of who did what'],
   reporting: ['Sales by day, product and payment type', 'Inventory on hand for each store', 'Labor hours from timecards'],
   'ecommerce-sync': ['Products and prices shared with your website', 'Stock kept in step both ways', 'Comes with any website option'],
 };
