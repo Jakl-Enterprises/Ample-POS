@@ -8,6 +8,12 @@ export interface ShellSection {
   items: { href: string; label: string; exact?: boolean; also?: string[] }[];
 }
 
+/** Links in the same group that sit below this one (Make a Sale at /sales/register under Sales at /sales). */
+function childLinks(href: string, items: ShellSection["items"]): string[] | undefined {
+  const below = items.map((i) => i.href).filter((h) => h.startsWith(`${href}/`));
+  return below.length ? below : undefined;
+}
+
 /** The Ample POS logo (public/logo.png, 4.9:1). */
 export function Logo({
   href = "/",
@@ -60,7 +66,7 @@ export function AppShell({
           <ul className={`space-y-0.5 ${section.title ? "p-1.5" : ""}`}>
             {section.items.map((item) => (
               <li key={item.href}>
-                <NavLink href={item.href} exact={item.exact} also={item.also}>
+                <NavLink href={item.href} exact={item.exact} also={item.also} except={childLinks(item.href, section.items)}>
                   {item.label}
                 </NavLink>
               </li>
@@ -72,7 +78,7 @@ export function AppShell({
           <NavGroup
             key={section.title}
             title={section.title}
-            items={section.items}
+            items={section.items.map((item) => ({ ...item, except: childLinks(item.href, section.items) }))}
           >
             {list}
           </NavGroup>

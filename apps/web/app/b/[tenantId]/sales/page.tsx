@@ -1,10 +1,9 @@
 import Link from 'next/link';
-import { ActionForm } from '@/components/action-form';
 import { api } from '@/lib/api';
 import { formatMoney } from '@/lib/money';
 import { formatDateTime, zoneFinder } from '@/lib/time';
 import type { CurrentTenant, Location, RegisterSummary, SaleSummary } from '@/lib/types';
-import { closeRegister, openRegister } from '../sales-actions';
+import { closedParam, RegisterPanel } from '../register-panel';
 
 const STATUS: Record<SaleSummary['status'], string> = {
   open: 'bg-sky-50 text-sky-800',
@@ -21,8 +20,8 @@ export default async function SalesPage({
 }) {
   const { tenantId } = await params;
   const { receipt, closed } = await searchParams;
-  const closedSession =
-    closed && /^[0-9a-f-]{36}$/i.test(closed) ? await api<RegisterSummary>(`/registers/sessions/${closed}`, { tenantId }).catch(() => null) : null;
+  const closedId = closedParam(closed);
+  const closedSession = closedId ? await api<RegisterSummary>(`/registers/sessions/${closedId}`, { tenantId }).catch(() => null) : null;
   const qs = receipt && /^\d+$/.test(receipt) ? `?receipt=${receipt}` : '?limit=50';
   const [current, { session }, allLocations, { sales }] = await Promise.all([
     api<CurrentTenant>('/tenant', { tenantId }),
@@ -39,61 +38,14 @@ export default async function SalesPage({
     <div className="max-w-5xl space-y-6">
       <h1 className="text-2xl font-semibold">Sales</h1>
 
-      {closedSession?.status === 'closed' && (
-        <section className="card border-teal-200 bg-teal-50">
-          <p className="font-medium">Register closed at {closedSession.locationName}</p>
-          <p className="mt-1 text-sm">
-            Expected {money(closedSession.totals.expectedCashMinor ?? 0)} · counted {money(closedSession.countedCashMinor ?? 0)} ·{' '}
-            <span className={closedSession.varianceMinor && closedSession.varianceMinor < 0 ? 'font-semibold text-red-700' : 'font-semibold'}>
-              {closedSession.varianceMinor === 0
-                ? 'drawer balances'
-                : `${(closedSession.varianceMinor ?? 0) < 0 ? 'short' : 'over'} ${money(Math.abs(closedSession.varianceMinor ?? 0))}`}
-            </span>
-          </p>
-        </section>
-      )}
-
-      {session ? (
-        <section className="card flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <p className="font-medium">Register open at {session.locationName}</p>
-            <p className="text-sm text-stone-500">
-              {session.totals.salesCount} sales · {money(session.totals.grossMinor)} · cash expected in drawer {money(session.totals.expectedCashMinor ?? 0)}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-start gap-3">
-            <Link href={`/b/${tenantId}/sales/register`} className="btn">
-              Go to register
-            </Link>
-            <ActionForm action={closeRegister.bind(null, tenantId, session.id)} className="flex flex-wrap gap-2">
-              <input name="counted" inputMode="decimal" placeholder="Cash counted" required className="input w-36" />
-              <button className="btn-secondary">Close register</button>
-            </ActionForm>
-          </div>
-        </section>
-      ) : locations.length ? (
-        <ActionForm action={openRegister.bind(null, tenantId)} className="card flex flex-wrap items-end gap-3">
-          <label className="text-sm">
-            Location
-            <select name="locationId" className="input mt-1 w-48">
-              {locations.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="text-sm">
-            Starting cash in drawer
-            <input name="float" inputMode="decimal" placeholder="100.00" className="input mt-1 w-36" />
-          </label>
-          <button className="btn">Open register</button>
-        </ActionForm>
-      ) : (
-        <p className="text-stone-600">
-          Add a <Link href={`/b/${tenantId}/locations`} className="underline">location</Link> before opening a register.
-        </p>
-      )}
+      <RegisterPanel
+        tenantId={tenantId}
+        currency={current.tenant.currency}
+        session={session}
+        closedSession={closedSession}
+        locations={locations}
+        returnTo="sales"
+      />
 
       <section className="space-y-2">
         <div className="flex items-center justify-between gap-2">

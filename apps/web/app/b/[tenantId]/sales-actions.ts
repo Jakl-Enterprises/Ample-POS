@@ -252,15 +252,19 @@ export async function openRegister(tenantId: string, _: ActionState, form: FormD
   redirect(`/b/${tenantId}/sales/register`);
 }
 
-export async function closeRegister(tenantId: string, sessionId: string, _: ActionState, form: FormData): Promise<ActionState> {
+/** The pages a register can be closed from, and so where closing comes back to. */
+const CLOSE_RETURN = { sales: '/sales', registers: '/registers' } as const;
+export type CloseReturn = keyof typeof CLOSE_RETURN;
+
+export async function closeRegister(tenantId: string, sessionId: string, returnTo: CloseReturn, _: ActionState, form: FormData): Promise<ActionState> {
   const counted = parseMoney(String(form.get('counted') ?? ''));
   if (counted === null) return { error: 'Enter the cash counted in the drawer, like 245.50' };
   const result = await attempt(async () => {
     await api(`/registers/sessions/${sessionId}/close`, { tenantId, method: 'POST', body: { countedCashMinor: counted } });
   });
   if (result?.error) return result;
-  // Show the closing summary (expected vs counted) on the sales page.
-  redirect(`/b/${tenantId}/sales?closed=${sessionId}`);
+  // Show the closing summary (expected vs counted) on the page it was closed from.
+  redirect(`/b/${tenantId}${Object.hasOwn(CLOSE_RETURN, returnTo) ? CLOSE_RETURN[returnTo] : CLOSE_RETURN.sales}?closed=${sessionId}`);
 }
 
 /** A completed sale by the number printed on its receipt, for a return at the register. */

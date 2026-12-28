@@ -93,6 +93,8 @@ export const MODULES: readonly ModuleDefinition[] = [
       { key: 'pos.payments.manage', description: 'Set up how the business takes card payments' },
     ],
     nav: [
+      // Straight to this person's open register (or, with none open, to Sales to open one).
+      { label: 'Make a Sale', path: '/sales/register', permission: 'pos.sell' },
       { label: 'Sales', path: '/sales', permission: 'pos.sell' },
       { label: 'Sales history', path: '/sales-history', permission: 'pos.history.read' },
       { label: 'Registers', path: '/registers', permission: 'pos.register.manage' },
