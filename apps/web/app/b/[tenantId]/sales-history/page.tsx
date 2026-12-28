@@ -47,8 +47,8 @@ export default async function SalesHistory({
   return (
     <div className="max-w-6xl space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Sales history</h1>
-        <p className="mt-1 text-sm text-stone-600">Every sale, newest first: sales rung up in Ample POS and sales imported from your previous system.</p>
+        <h1 className="text-2xl font-semibold">Transaction history</h1>
+        <p className="mt-1 text-sm text-stone-600">Every transaction, newest first: rung up in Ample POS or imported from your previous system.</p>
       </div>
 
       <form className="card grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_2fr_1.3fr_1.3fr_auto] lg:items-end">
@@ -79,7 +79,7 @@ export default async function SalesHistory({
         <label className="block text-sm">
           Sales
           <select name="source" defaultValue={filters.source ?? ''} className="input mt-1">
-            <option value="">All sales</option>
+            <option value="">All transactions</option>
             <option value="ample">Rung up in Ample POS</option>
             <option value="imported">Imported</option>
           </select>
@@ -97,13 +97,13 @@ export default async function SalesHistory({
       {page.summary && (
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="card">
-            <p className="text-sm text-stone-500">Sales</p>
+            <p className="text-sm text-stone-500">Transactions</p>
             <p className="text-2xl font-semibold tabular-nums">{page.summary.sales.toLocaleString('en-US')}</p>
           </div>
           <div className="card">
             <p className="text-sm text-stone-500">Total, with tax</p>
             <p className="text-2xl font-semibold tabular-nums">{money(page.summary.totalMinor)}</p>
-            <p className="text-xs text-stone-500">Tax {money(page.summary.taxMinor)} · voided sales left out</p>
+            <p className="text-xs text-stone-500">Tax {money(page.summary.taxMinor)} · voided transactions left out</p>
           </div>
           <div className="card">
             <p className="text-sm text-stone-500">Refunded</p>
@@ -169,7 +169,7 @@ export default async function SalesHistory({
             {page.rows.length === 0 && (
               <tr>
                 <td colSpan={9} className="py-4 text-stone-500">
-                  {filtered ? 'No sales match these filters.' : 'No sales yet.'}
+                  {filtered ? 'No transactions match these filters.' : 'No transactions yet.'}
                 </td>
               </tr>
             )}

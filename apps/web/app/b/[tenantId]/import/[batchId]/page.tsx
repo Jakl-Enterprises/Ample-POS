@@ -28,7 +28,7 @@ const WHAT = {
   suppliers: 'suppliers',
   gift_cards: 'gift cards',
   loyalty: 'point balances',
-  sales: 'sales lines',
+  sales: 'transaction lines',
 } as const;
 const ACTION = {
   create: ['New', 'bg-brand-soft text-brand'],
@@ -101,7 +101,7 @@ export default async function ImportPreviewPage({ params }: { params: Promise<{ 
         <p className="text-sm text-stone-700">
           {importable
             ? batch.kind === 'sales' && !batch.locationId
-              ? 'Choose the store these sales were made at under Columns, then update the preview.'
+              ? 'Choose the store these transactions were made at under Columns, then update the preview.'
               : `${summary(batch.kind, counts.create ?? 0, counts.update ?? 0, Boolean(batch.locationId))} You can undo it afterwards.`
             : 'Nothing to import yet: check the columns below.'}
         </p>
@@ -141,7 +141,7 @@ export default async function ImportPreviewPage({ params }: { params: Promise<{ 
           ))}
           {(batch.kind === 'products' || batch.kind === 'sales') && (
             <label className="block text-sm">
-              {batch.kind === 'sales' ? 'Store these sales were made at' : 'Set stock at'}
+              {batch.kind === 'sales' ? 'Store these transactions were made at' : 'Set stock at'}
               <select name="locationId" defaultValue={batch.locationId ?? ''} className="input mt-1">
                 <option value="">{batch.kind === 'sales' ? 'Choose a location' : 'Don’t set stock'}</option>
                 {locations.map((l) => (
@@ -189,7 +189,7 @@ export default async function ImportPreviewPage({ params }: { params: Promise<{ 
 }
 
 function summary(kind: keyof typeof WHAT, create: number, update: number, stock: boolean) {
-  if (kind === 'sales') return `Import adds ${create} lines of past sales to your reports and customers. Stock and your till are not changed.`;
+  if (kind === 'sales') return `Import adds ${create} lines of past transactions to your reports and customers. Stock and your till are not changed.`;
   if (kind === 'loyalty') return `Import sets the points balance of ${update} customers to the number in the file.`;
   if (kind === 'gift_cards') return `Import adds ${create} gift cards and sets the balance of ${update} existing ones.`;
   return `Import adds ${create} and updates ${update} ${WHAT[kind]}${kind === 'products' && stock ? ', and sets their stock' : ''}.`;

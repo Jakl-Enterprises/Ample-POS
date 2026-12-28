@@ -74,26 +74,26 @@ export default async function ReportsPage({
       {sales && (
         <section className="space-y-3">
           <div className="flex items-baseline justify-between">
-            <h2 className="font-medium">Sales</h2>
+            <h2 className="font-medium">Transactions</h2>
             <a href={`/b/${tenantId}/reports/sales.csv?${qs}`} className="text-sm text-stone-600 hover:underline">
               Download CSV
             </a>
           </div>
           <div className="grid gap-3 sm:grid-cols-4">
             <Stat label="Net sales" value={money(sales.totals.netMinor)} />
-            <Stat label="Sales" value={String(sales.totals.salesCount)} />
+            <Stat label="Transactions" value={String(sales.totals.salesCount)} />
             <Stat label="Refunds" value={money(sales.totals.refundsMinor)} />
             <Stat label="Tax collected" value={money(sales.totals.taxMinor)} />
           </div>
           {sales.totals.importedMinor !== 0 && (
-            <p className="text-sm text-stone-500">Includes {money(sales.totals.importedMinor)} of sales history imported from your previous system.</p>
+            <p className="text-sm text-stone-500">Includes {money(sales.totals.importedMinor)} of transaction history imported from your previous system.</p>
           )}
           <div className="card overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="text-left text-stone-500">
                 <tr>
                   <th className="pb-2">Day</th>
-                  <th className="pb-2 text-right">Sales</th>
+                  <th className="pb-2 text-right">Transactions</th>
                   <th className="pb-2 text-right">Gross</th>
                   <th className="pb-2 text-right">Refunds</th>
                   <th className="pb-2 text-right">Net</th>
@@ -112,7 +112,7 @@ export default async function ReportsPage({
                 {sales.days.length === 0 && (
                   <tr>
                     <td colSpan={5} className="py-3 text-stone-500">
-                      No sales in this period.
+                      No transactions in this period.
                     </td>
                   </tr>
                 )}

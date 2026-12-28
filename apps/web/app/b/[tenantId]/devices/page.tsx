@@ -18,7 +18,7 @@ const LANGUAGE: Record<Printer['language'], string> = {
 const KIND = {
   receipt: {
     title: 'Receipt printers',
-    blurb: 'Print sales receipts. Each register has its own.',
+    blurb: 'Print transaction receipts. Each register has its own.',
     languages: ['escpos', 'star', 'system'] as Printer['language'][],
     paper: ['80mm', '58mm'],
   },

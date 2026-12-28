@@ -53,7 +53,7 @@ export default function RegisterMenu() {
       title: 'Selling',
       items: [
         { label: 'Held sales', hint: 'Hold the cart, or resume a held sale', onPress: go('/register/held') },
-        ...(canRefund ? [{ label: 'Return', hint: 'Refund items from a past sale', onPress: go('/register/return') }] : []),
+        ...(canRefund ? [{ label: 'Return', hint: 'Refund items from a past transaction', onPress: go('/register/return') }] : []),
       ],
     },
     {

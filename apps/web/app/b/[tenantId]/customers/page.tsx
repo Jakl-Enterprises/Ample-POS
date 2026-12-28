@@ -26,7 +26,7 @@ export default async function CustomersPage({
   return (
     <div className="max-w-5xl space-y-6">
       <h1 className="text-2xl font-semibold">Customers</h1>
-      {deleted && <p className="card border-teal-200 bg-teal-50 text-sm">Customer deleted. Their past sales are kept without a name.</p>}
+      {deleted && <p className="card border-teal-200 bg-teal-50 text-sm">Customer deleted. Their past transactions are kept without a name.</p>}
 
       <details className="card">
         <summary className="cursor-pointer font-medium">Add a customer</summary>

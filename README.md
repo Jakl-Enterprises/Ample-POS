@@ -72,9 +72,17 @@ packages/sync    API client and offline sync engine shared by devices
   the Settings menu and can't be quick links. `GET /navigation` returns them
   as `account`, apart from the top menus in `sections`.
 
+## Wording: sale vs. transaction
+
+A *sale* is one still being rung up (Make a Sale, held sales, the cart). Once
+it's finished it's a *transaction*: the Transactions and Transaction history
+pages, the dashboard's Transactions today card, reports and receipts history.
+"Sales tax" and "Point of Sale" keep their usual names. Code, API paths and
+event names (`/sales`, `sale.completed`) are unchanged.
+
 ## The dashboard
 
-- **Cards for today** (`GET /dashboard/summary`): sales (completed sales minus
+- **Cards for today** (`GET /dashboard/summary`): transactions (completed sales minus
   refunds, in each store's own time zone), items at or below their reorder
   point (opens Stock levels filtered to low stock), employees clocked in and
   scheduled, and open purchase orders with how many are overdue or due today.
@@ -902,7 +910,7 @@ a business's data in from another system, starting with **QuickBooks POS**.
 - **Loyalty points** (needs Loyalty on): matched to an existing customer by
   email, then phone, then a name only one customer has. The balance is set to
   the file's number with an `adjust` entry; undo reverses it.
-- **Sales history** goes into `sales_history`, not `sales`: it never touches
+- **Transaction history** goes into `sales_history`, not `sales`: it never touches
   stock, payments, tills or receipts numbering. Lines are linked to products by
   SKU and to customers by email or name where they match. It counts in
   `/reports/sales` (days, totals with `importedMinor`, top products) and shows

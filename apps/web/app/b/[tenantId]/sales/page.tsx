@@ -36,7 +36,7 @@ export default async function SalesPage({
 
   return (
     <div className="max-w-5xl space-y-6">
-      <h1 className="text-2xl font-semibold">Sales</h1>
+      <h1 className="text-2xl font-semibold">Transactions</h1>
 
       <RegisterPanel
         tenantId={tenantId}
@@ -49,7 +49,7 @@ export default async function SalesPage({
 
       <section className="space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="font-medium">Recent sales</h2>
+          <h2 className="font-medium">Recent transactions</h2>
           <form className="flex gap-2">
             <input name="receipt" defaultValue={receipt ?? ''} placeholder="Receipt #" inputMode="numeric" className="input w-32" />
             <button className="btn-secondary">Find</button>

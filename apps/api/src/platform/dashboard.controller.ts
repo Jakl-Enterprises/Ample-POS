@@ -210,7 +210,7 @@ export class DashboardController {
                 kind: 'sale' as const,
                 at: r.at,
                 who: r.who,
-                text: `Sale${r.receipt ? ` #${r.receipt}` : ''} · ${formatMinor(n(r.total), r.currency)} at ${r.location}`,
+                text: `Transaction${r.receipt ? ` #${r.receipt}` : ''} · ${formatMinor(n(r.total), r.currency)} at ${r.location}`,
                 href: `/sales/${r.id}`,
               })),
             ),

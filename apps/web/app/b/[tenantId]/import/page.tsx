@@ -27,7 +27,7 @@ const KIND = {
   suppliers: 'Suppliers',
   gift_cards: 'Gift card balances',
   loyalty: 'Loyalty points',
-  sales: 'Sales history',
+  sales: 'Transaction history',
 } as const;
 
 /** What an import did, in words. */
@@ -88,7 +88,7 @@ export default async function ImportPage({ params, searchParams }: { params: Pro
       <header>
         <h1 className="text-2xl font-semibold">Import & export</h1>
         <p className="mt-1 max-w-3xl text-stone-600">
-          Moving from QuickBooks POS or another system? Bring your products, stock, customers, suppliers, gift card balances, loyalty points and past sales in
+          Moving from QuickBooks POS or another system? Bring your products, stock, customers, suppliers, gift card balances, loyalty points and past transactions in
           from Excel or CSV files. You’ll see exactly what will change before anything is saved, and you can undo an import afterwards.
         </p>
       </header>
@@ -155,7 +155,7 @@ export default async function ImportPage({ params, searchParams }: { params: Pro
           <h2 className="text-lg font-semibold">Moving from QuickBooks POS? Use the Migration Assistant</h2>
           <p className="text-sm text-stone-600">
             A small Windows app you run on the computer that has QuickBooks POS (version 18 or 19). It reads your items, departments, stock, customers, vendors
-            and sales history straight from QuickBooks POS, with no exporting, and brings them in here. You’ll see the same previews as a file import, and can
+            and transaction history straight from QuickBooks POS, with no exporting, and brings them in here. You’ll see the same previews as a file import, and can
             undo.
           </p>
           <ol className="list-decimal space-y-1 pl-5 text-sm text-stone-700">
@@ -204,7 +204,7 @@ export default async function ImportPage({ params, searchParams }: { params: Pro
               <option value="suppliers">Suppliers (vendors)</option>
               {on.has('gift-cards') && <option value="gift_cards">Gift card balances</option>}
               {on.has('loyalty') && <option value="loyalty">Loyalty points</option>}
-              <option value="sales">Sales history (past receipts)</option>
+              <option value="sales">Transaction history (past receipts)</option>
             </select>
           </label>
           <label className="block text-sm">
@@ -216,7 +216,7 @@ export default async function ImportPage({ params, searchParams }: { params: Pro
             </select>
           </label>
           <label className="block text-sm">
-            Location (stock for products, the store for sales history)
+            Location (stock for products, the store for transaction history)
             <select name="locationId" className="input mt-1" defaultValue={locations[0]?.id ?? ''}>
               <option value="">None: don’t set stock</option>
               {locations.map((l) => (
@@ -261,14 +261,14 @@ export default async function ImportPage({ params, searchParams }: { params: Pro
               (rewards) balance column.
             </li>
             <li>
-              For sales history, run the <strong>Sales History</strong> report by item (Reports → Sales → Sales History, detail) for the dates you want and
+              For transaction history, run the <strong>Sales History</strong> report by item (Reports → Sales → Sales History, detail) for the dates you want and
               export it. Keep the receipt number, date, item number, item name, quantity, extended price, tax and customer columns.
             </li>
-            <li>Import products first, then customers and suppliers, then gift cards, loyalty points and sales history.</li>
+            <li>Import products first, then customers and suppliers, then gift cards, loyalty points and transaction history.</li>
           </ol>
           <p className="text-xs text-stone-500">
             Items with an attribute or size (matrix items) become one product with variants. Items are matched by item number, then barcode, so you can import
-            an updated file again later. Gift cards and points are set to the balance in the file. Past sales show in reports and on customers, without changing
+            an updated file again later. Gift cards and points are set to the balance in the file. Past transactions show in reports and on customers, without changing
             stock or your till.
           </p>
         </div>
@@ -343,7 +343,7 @@ export default async function ImportPage({ params, searchParams }: { params: Pro
           <h2 className="text-lg font-semibold">Start over: undo every import</h2>
           <p className="max-w-3xl text-sm text-stone-600">
             Undoes all {undoAll.remaining} finished import{undoAll.remaining === 1 ? '' : 's'}, newest first, so you can import fresh. Imported items are
-            archived and their stock set back, imported customers removed (except any who have bought something in Ample POS since), imported sales history,
+            archived and their stock set back, imported customers removed (except any who have bought something in Ample POS since), imported transaction history,
             gift card balances and points taken back, and changes an import made to things already in Ample POS put back. Sales rung up in Ample POS are
             not touched. It runs in the background and takes a few minutes for a big migration.
           </p>

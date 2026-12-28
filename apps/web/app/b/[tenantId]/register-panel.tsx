@@ -49,7 +49,7 @@ export function RegisterPanel({
           <div>
             <p className="font-medium">Register open at {session.locationName}</p>
             <p className="text-sm text-stone-500">
-              {session.totals.salesCount} sales · {money(session.totals.grossMinor)} · cash expected in drawer {money(session.totals.expectedCashMinor ?? 0)}
+              {session.totals.salesCount} transactions · {money(session.totals.grossMinor)} · cash expected in drawer {money(session.totals.expectedCashMinor ?? 0)}
             </p>
           </div>
           <div className="flex flex-wrap items-start gap-3">

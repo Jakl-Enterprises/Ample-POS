@@ -50,7 +50,7 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Pr
               <th className="px-4 py-2">Plan</th>
               <th className="px-4 py-2">Cards</th>
               <th className="px-4 py-2 text-right">MRR</th>
-              <th className="px-4 py-2 text-right">Sales, 30 days</th>
+              <th className="px-4 py-2 text-right">Transactions, 30 days</th>
               <th className="px-4 py-2 text-right">Modules</th>
               <th className="px-4 py-2 text-right">Stores · people</th>
               <th className="px-4 py-2">Last activity</th>
@@ -88,7 +88,7 @@ export default async function CompaniesPage({ searchParams }: { searchParams: Pr
                 <td className="px-4 py-2 text-right tabular-nums">{c.mrrMinor ? usd(c.mrrMinor) : '—'}</td>
                 <td className="px-4 py-2 text-right tabular-nums">
                   {usd(c.gross30Minor)}
-                  <div className="text-xs text-stone-500">{c.sales30} sales</div>
+                  <div className="text-xs text-stone-500">{c.sales30} transactions</div>
                 </td>
                 <td className="px-4 py-2 text-right tabular-nums">{c.toolsOn}</td>
                 <td className="px-4 py-2 text-right tabular-nums">

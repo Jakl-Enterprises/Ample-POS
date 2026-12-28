@@ -70,7 +70,7 @@ export default async function CountPage({ params }: { params: Promise<{ tenantId
           </p>
         </div>
         <p className="mt-1 text-xs text-stone-500">
-          “Expected” is the stock record at the moment each item was counted, so sales during the count are not treated as losses.
+          “Expected” is the stock record at the moment each item was counted, so transactions during the count are not treated as losses.
         </p>
         <div className="card mt-2 overflow-x-auto">
           <table className="w-full text-sm">

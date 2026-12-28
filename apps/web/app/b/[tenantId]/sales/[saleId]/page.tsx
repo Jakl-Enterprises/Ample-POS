@@ -30,11 +30,11 @@ export default async function SalePage({ params }: { params: Promise<{ tenantId:
   return (
     <div className="max-w-3xl space-y-6">
       <Link href={`/b/${tenantId}/sales`} className="text-sm text-stone-500 hover:underline">
-        ← Sales
+        ← Transactions
       </Link>
       <div className="card space-y-3">
         <div className="flex items-baseline justify-between">
-          <h1 className="text-xl font-semibold">{sale.receiptNumber ? `Receipt #${sale.receiptNumber}` : 'Sale'}</h1>
+          <h1 className="text-xl font-semibold">{sale.receiptNumber ? `Receipt #${sale.receiptNumber}` : 'Transaction'}</h1>
           <span className="text-sm capitalize text-stone-500">
             {sale.status} · {formatDateTime(sale.completedAt ?? sale.createdAt, tz)}
           </span>
