@@ -150,7 +150,17 @@ export interface Sale {
   paidMinor: number;
   pendingMinor: number;
   dueMinor: number;
-  lines: { id: string; kind?: 'item' | 'gift_card' | 'account_payment'; description: string; quantity: number; unitPriceMinor: number; totalMinor: number }[];
+  lines: {
+    id: string;
+    kind?: 'item' | 'gift_card' | 'account_payment';
+    description: string;
+    quantity: number;
+    unitPriceMinor: number;
+    totalMinor: number;
+    /** How many of the line have been refunded so far, and for how much. */
+    refundedQuantity?: number;
+    refundedMinor?: number;
+  }[];
   payments: SalePayment[];
   customer: SaleCustomer | null;
   /** Money off from a loyalty reward (part of discountMinor), and the points it cost. */
@@ -193,6 +203,63 @@ export function chargeRoom(sale: Pick<Sale, 'customer' | 'lines'>): number | nul
   // A payment on account can't be charged to the account it pays.
   if (sale.lines.some((l) => l.kind === 'account_payment')) return null;
   return Math.max(0, c.chargeLimitMinor - c.accounts.chargeMinor);
+}
+
+/** A line of a past sale that can still come back, and what one of it is worth with tax. */
+export interface ReturnableLine {
+  id: string;
+  description: string;
+  remaining: number;
+  eachMinor: number;
+  quantity: number;
+  totalMinor: number;
+  refundedMinor: number;
+}
+
+/** What can still be returned from a sale: the server checks it again when the refund is recorded. */
+export function returnableLines(sale: Pick<Sale, 'lines'>): ReturnableLine[] {
+  return sale.lines
+    .map((l) => ({
+      id: l.id,
+      description: l.description,
+      remaining: l.quantity - (l.refundedQuantity ?? 0),
+      eachMinor: Math.round(l.totalMinor / l.quantity),
+      quantity: l.quantity,
+      totalMinor: l.totalMinor,
+      refundedMinor: l.refundedMinor ?? 0,
+    }))
+    .filter((l) => l.remaining > 0);
+}
+
+/**
+ * What returning `quantity` of a line gives back, worked out as the server
+ * does: a share of the line's total, and the last of it whatever is left.
+ */
+export function returnAmount(line: ReturnableLine, quantity: number): number {
+  if (quantity <= 0) return 0;
+  if (quantity >= line.remaining) return line.totalMinor - line.refundedMinor;
+  return Math.floor((line.totalMinor * quantity) / line.quantity);
+}
+
+export interface RefundRequest {
+  /** Made once per refund and reused on retry, so a retry never refunds twice. */
+  id: string;
+  lines: { saleLineId: string; quantity: number }[];
+  restock: boolean;
+  reason?: string;
+}
+
+/** Recorded, or Interac debit on a Helcim reader has to go back on the reader first. */
+export type RefundOutcome = { status: 'refunded'; sale: Sale } | { status: 'on_reader'; paymentId: string; amountMinor: number; message: string };
+
+export interface ReaderRefund {
+  id: string;
+  paymentId: string;
+  amountMinor: number;
+  readerCode: string;
+  status: 'pending' | 'succeeded' | 'failed';
+  error: string | null;
+  recorded: boolean;
 }
 
 /** A customer as the register sees them. */
@@ -367,6 +434,55 @@ export class Checkout {
 
   getSale(saleId: string): Promise<Sale> {
     return this.api.get(`/sales/${saleId}`);
+  }
+
+  /** Whether the signed-in person may refund sales (`pos.refund`). The server checks it again on every refund. */
+  async canRefund(): Promise<boolean> {
+    const t = await this.api.get<{ membership: { permissions: string[] } }>('/tenant');
+    const p = t.membership.permissions;
+    return p.includes('*') || p.includes('pos.refund');
+  }
+
+  /** The sale with this receipt number, or null when there's none. */
+  async findReceipt(receiptNumber: number): Promise<Sale | null> {
+    const found = await this.api.get<{ sales: { id: string }[] }>(`/sales?receipt=${receiptNumber}&limit=1`);
+    return found.sales[0] ? this.getSale(found.sales[0].id) : null;
+  }
+
+  /**
+   * Records a refund. Cash comes out of `registerSessionId`, which must be this
+   * person's open register; cards go back to the card.
+   */
+  async refund(saleId: string, request: RefundRequest, registerSessionId?: string): Promise<RefundOutcome> {
+    try {
+      await this.api.post(`/sales/${saleId}/refunds`, { ...request, ...(registerSessionId ? { registerSessionId } : {}) });
+      return { status: 'refunded', sale: await this.getSale(saleId) };
+    } catch (err) {
+      const body = err instanceof ApiError && err.status === 409 ? (err.body as { code?: string; paymentId?: string; amountMinor?: number } | undefined) : undefined;
+      if (body?.code === 'refund_on_reader' && body.paymentId && body.amountMinor) {
+        return { status: 'on_reader', paymentId: body.paymentId, amountMinor: body.amountMinor, message: (err as Error).message };
+      }
+      throw err;
+    }
+  }
+
+  /** Puts an Interac debit refund on the card reader. A store with several readers answers with the readers to choose from. */
+  async startReaderRefund(
+    saleId: string,
+    input: { paymentId: string; amountMinor: number; readerId?: string },
+  ): Promise<{ status: 'started'; refund: ReaderRefund } | { status: 'choose_reader'; readers: ReaderChoice[] }> {
+    try {
+      return { status: 'started', refund: await this.api.post<ReaderRefund>(`/sales/${saleId}/reader-refunds`, { id: this.newId(), ...input }) };
+    } catch (err) {
+      const body = err instanceof ApiError && err.status === 409 ? (err.body as { code?: string; readers?: ReaderChoice[] } | undefined) : undefined;
+      if (body?.code === 'choose_card_reader' && body.readers) return { status: 'choose_reader', readers: body.readers };
+      throw err;
+    }
+  }
+
+  /** Asks how a refund on the reader went (`sync`), or stops waiting for the card (`cancel`). */
+  readerRefundStep(saleId: string, refundId: string, step: 'sync' | 'cancel'): Promise<ReaderRefund> {
+    return this.api.post(`/sales/${saleId}/reader-refunds/${refundId}/${step}`);
   }
 
   voidSale(saleId: string): Promise<Sale> {

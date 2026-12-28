@@ -8,6 +8,8 @@ import {
   parseMoney,
   priceCart,
   quickCashAmounts,
+  returnableLines,
+  returnAmount,
   rewardsUsable,
   type CardReader,
   type CatalogVariant,
@@ -338,5 +340,93 @@ describe('rewardsUsable', () => {
     ]);
     expect(priced).toMatchObject({ subtotalMinor: 11998, customerDiscountMinor: 1200 });
     expect(priceCart(cart, null)).toMatchObject({ subtotalMinor: 13998, customerDiscountMinor: 0 });
+  });
+});
+
+describe('Checkout returns', () => {
+  const saleBody = {
+    id: 'sale-9',
+    status: 'completed',
+    receiptNumber: 1042,
+    lines: [
+      { id: 'l-1', description: 'Wool socks', quantity: 3, unitPriceMinor: 1200, totalMinor: 3888, refundedQuantity: 1 },
+      { id: 'l-2', description: 'Hemming', quantity: 1, unitPriceMinor: 1500, totalMinor: 1620, refundedQuantity: 1 },
+    ],
+  };
+  const server = (handler: (path: string, method: string, body: Record<string, unknown>) => [unknown, number?]) => {
+    const calls: string[] = [];
+    const impl = (async (url: string, init?: RequestInit) => {
+      const u = new URL(url);
+      calls.push(`${init?.method} ${u.pathname}${u.search}`);
+      const [body, status = 200] = handler(u.pathname, init?.method ?? 'GET', init?.body ? JSON.parse(String(init.body)) : {});
+      return new Response(JSON.stringify(body), { status });
+    }) as unknown as typeof fetch;
+    let n = 0;
+    return { calls, checkout: new Checkout(new ApiClient({ baseUrl: 'http://pos.test', fetch: impl }), () => `id-${++n}`) };
+  };
+
+  it('lists only what can still come back, at its price with tax', () => {
+    expect(returnableLines(saleBody).map((l) => [l.id, l.remaining, l.eachMinor])).toEqual([['l-1', 2, 1296]]);
+  });
+
+  it('works out the refund as the server does, with the last item taking what is left', () => {
+    // $10.00 for 3: one is $3.33, and the last two of what's left are $6.67.
+    const [line] = returnableLines({ lines: [{ id: 'l', description: 'Pens', quantity: 3, unitPriceMinor: 333, totalMinor: 1000, refundedQuantity: 1, refundedMinor: 333 }] });
+    expect(returnAmount(line!, 1)).toBe(333);
+    expect(returnAmount(line!, 2)).toBe(667);
+    expect(returnAmount(line!, 0)).toBe(0);
+  });
+
+  it('finds a sale by its receipt number, or says there is none', async () => {
+    const { checkout, calls } = server((path) => (path === '/sales' ? [{ sales: calls.length > 1 ? [] : [{ id: 'sale-9' }] }] : [saleBody]));
+    expect((await checkout.findReceipt(1042))?.id).toBe('sale-9');
+    expect(await checkout.findReceipt(7)).toBeNull();
+    expect(calls).toEqual(['GET /sales?receipt=1042&limit=1', 'GET /sales/sale-9', 'GET /sales?receipt=7&limit=1']);
+  });
+
+  it('records a refund against this register, and reports when Interac debit must go back on the reader first', async () => {
+    let onReader = true;
+    const sent: unknown[] = [];
+    const { checkout } = server((path, method, body) => {
+      if (path === '/sales/sale-9/refunds') {
+        sent.push(body);
+        if (onReader) return [{ code: 'refund_on_reader', message: 'Refund it on the reader first', paymentId: 'p-1', amountMinor: 1296 }, 409];
+        return [{}];
+      }
+      return [saleBody];
+    });
+    const request = { id: 'r-1', lines: [{ saleLineId: 'l-1', quantity: 1 }], restock: true };
+    expect(await checkout.refund('sale-9', request, 'reg-1')).toEqual({ status: 'on_reader', paymentId: 'p-1', amountMinor: 1296, message: 'Refund it on the reader first' });
+    onReader = false;
+    expect((await checkout.refund('sale-9', request, 'reg-1')).status).toBe('refunded');
+    // The same refund id both times, so a retry never refunds twice.
+    expect(sent).toEqual([
+      { ...request, registerSessionId: 'reg-1' },
+      { ...request, registerSessionId: 'reg-1' },
+    ]);
+  });
+
+  it('passes on other refund errors, such as no permission', async () => {
+    const { checkout } = server(() => [{ message: 'You do not have permission to do that' }, 403]);
+    await expect(checkout.refund('sale-9', { id: 'r-1', lines: [], restock: false })).rejects.toThrow('permission');
+  });
+
+  it('asks which reader for an Interac debit refund when the store has several', async () => {
+    const readers = [{ id: 'rd-1', name: 'Front', code: 'A1' }];
+    const { checkout } = server((_path, _m, body) =>
+      body.readerId
+        ? [{ id: body.id, paymentId: 'p-1', amountMinor: 1296, readerCode: 'A1', status: 'pending', error: null, recorded: false }]
+        : [{ code: 'choose_card_reader', message: 'Choose the card reader', readers }, 409],
+    );
+    expect(await checkout.startReaderRefund('sale-9', { paymentId: 'p-1', amountMinor: 1296 })).toEqual({ status: 'choose_reader', readers });
+    const started = await checkout.startReaderRefund('sale-9', { paymentId: 'p-1', amountMinor: 1296, readerId: 'rd-1' });
+    expect(started.status === 'started' && started.refund.readerCode).toBe('A1');
+  });
+
+  it('knows whether this person may refund', async () => {
+    const as = (permissions: string[]) => server(() => [{ membership: { permissions } }]).checkout.canRefund();
+    expect(await as(['pos.sell', 'pos.refund'])).toBe(true);
+    expect(await as(['*'])).toBe(true);
+    expect(await as(['pos.sell'])).toBe(false);
   });
 });

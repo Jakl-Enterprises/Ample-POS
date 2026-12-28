@@ -26,6 +26,8 @@ interface RegisterValue {
   customersOn: boolean;
   /** The Gift cards tool is on. */
   giftCardsOn: boolean;
+  /** This person may refund sales (`pos.refund`); the server checks it again on every refund. */
+  canRefund: boolean;
   /** The customer for the sale being rung up. */
   customer: Customer | null;
   setCustomer(customer: Customer | null): void;
@@ -47,6 +49,7 @@ export function RegisterProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [customersOn, setCustomersOn] = useState(false);
   const [giftCardsOn, setGiftCardsOn] = useState(false);
+  const [canRefund, setCanRefund] = useState(false);
   const [customer, setCustomer] = useState<Customer | null>(null);
 
   const reloadRegister = useCallback(async () => {
@@ -58,6 +61,7 @@ export function RegisterProvider({ children }: { children: ReactNode }) {
       // Optional: the register works the same without customers.
       void checkout.customersAvailable().then(setCustomersOn, () => setCustomersOn(false));
       void checkout.toolEnabled('gift-cards').then(setGiftCardsOn, () => setGiftCardsOn(false));
+      void checkout.canRefund().then(setCanRefund, () => setCanRefund(false));
     } catch (err) {
       setError((err as Error).message);
       setRegister((r) => (r === undefined ? null : r));
@@ -101,11 +105,12 @@ export function RegisterProvider({ children }: { children: ReactNode }) {
       reopenCart: () => setSaleId(randomUUID()),
       customersOn,
       giftCardsOn,
+      canRefund,
       customer,
       setCustomer,
       error,
     }),
-    [checkout, catalog, catalogSyncedAt, refresh, register, reloadRegister, terminal, cart, saleId, customersOn, giftCardsOn, customer, error],
+    [checkout, catalog, catalogSyncedAt, refresh, register, reloadRegister, terminal, cart, saleId, customersOn, giftCardsOn, canRefund, customer, error],
   );
   return <RegisterContext.Provider value={value}>{children}</RegisterContext.Provider>;
 }
