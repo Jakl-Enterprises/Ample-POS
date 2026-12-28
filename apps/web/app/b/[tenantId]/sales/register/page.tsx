@@ -29,6 +29,7 @@ export default async function RegisterPage({ params }: { params: Promise<{ tenan
         canDiscount={can(current.membership.permissions, 'pos.discount')}
         canOverride={can(current.membership.permissions, 'pos.price_override')}
         canRefund={can(current.membership.permissions, 'pos.refund')}
+        canEditButtons={can(current.membership.permissions, 'catalog.manage')}
         simulatedReader={paymentsProvider === 'simulated'}
         giftCards={current.enabledModules.includes('gift-cards')}
         customers={current.enabledModules.includes('customers') && can(current.membership.permissions, 'customers.use')}

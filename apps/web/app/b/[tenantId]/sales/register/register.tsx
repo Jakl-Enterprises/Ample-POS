@@ -56,6 +56,8 @@ interface Props {
   canOverride: boolean;
   /** May refund: shows Return, to refund items from a past receipt. */
   canRefund: boolean;
+  /** May add, remove and reorder the register's product buttons (`catalog.manage`). */
+  canEditButtons: boolean;
   /** True when payments go to the simulated processor, so the screen offers approve/decline. */
   simulatedReader: boolean;
   /** The Customers tool is on and this cashier may use it. */
@@ -74,7 +76,7 @@ interface GiftCardLine {
 /** How often to ask the processor about a card payment while waiting on the reader. */
 const CARD_POLL_MS = 2000;
 
-export function Register({ tenantId, sessionId, currency, taxRateBps, canDiscount, canOverride, canRefund, simulatedReader, customers, giftCards }: Props) {
+export function Register({ tenantId, sessionId, currency, taxRateBps, canDiscount, canOverride, canRefund, canEditButtons, simulatedReader, customers, giftCards }: Props) {
   const money = (minor: number) => formatMoney(minor, currency);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [query, setQuery] = useState('');
@@ -690,7 +692,7 @@ export function Register({ tenantId, sessionId, currency, taxRateBps, canDiscoun
             ))}
           </ul>
         )}
-        <QuickKeysPanel tenantId={tenantId} money={money} onAdd={add} />
+        <QuickKeysPanel tenantId={tenantId} money={money} onAdd={add} canEdit={canEditButtons} />
         <div className="card overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="text-left text-stone-500">

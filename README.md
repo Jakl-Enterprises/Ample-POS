@@ -130,11 +130,15 @@ suppliers.
   says so) or *Discard* it.
   Resuming removes it at once, so two registers can't both take it. Up to 50 per
   location. Holding, resuming and discarding are in the audit log.
-- **Quick keys.** Under the search box, the web register shows tappable product
-  buttons: a *Favourites* tab (tick *Show on the register's Favourites tab* on a
-  product) and one tab per category. A product with several variants opens its
-  options; one with a single variant goes straight into the cart. Up to 200
-  products a tab; archived products and variants are left out.
+- **Register buttons.** Under the search box, the web register shows buttons
+  for the products the business chose, in the order it chose; there are no
+  category tabs. People with `catalog.manage` (Owner and Manager) press *Edit
+  buttons* to find products to add, move them with the arrows, remove them, and
+  save; or tick *Button on the register* on a product, which puts it last. Every
+  register in the business shows the same buttons, and changes are in the audit
+  log. A product with several variants opens its options; one with a single
+  variant goes straight into the cart. Up to 200 buttons; archived products and
+  variants are left out.
 - **Returns at the register** (needs `pos.refund`; Owner and Manager have it).
   Scan the barcode on the receipt into the search box (or press *Return* and
   type the receipt number) to bring up the sale and what can still come back
