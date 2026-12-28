@@ -11,6 +11,8 @@ import {
   returnableLines,
   returnAmount,
   rewardsUsable,
+  registerButtons,
+  downloadRegisterButtons,
   type CardReader,
   type CatalogVariant,
   type CollectResult,
@@ -428,5 +430,37 @@ describe('Checkout returns', () => {
     expect(await as(['pos.sell', 'pos.refund'])).toBe(true);
     expect(await as(['*'])).toBe(true);
     expect(await as(['pos.sell'])).toBe(false);
+  });
+});
+
+describe('register buttons', () => {
+  it('keeps the business’s order and each product’s option order, priced from the local catalog', async () => {
+    const api = new ApiClient({
+      baseUrl: 'http://pos.test',
+      fetch: (async () =>
+        new Response(
+          JSON.stringify({
+            items: [
+              { id: 'p-tee', name: 'Tee', variants: [{ id: 'tee-l' }, { id: 'tee-s' }] },
+              { id: 'p-gone', name: 'Gone', variants: [{ id: 'gone' }] },
+              { id: 'p-mug', name: 'Mug', variants: [{ id: 'mug' }] },
+            ],
+            more: false,
+          }),
+        )) as unknown as typeof fetch,
+    });
+    const refs = await downloadRegisterButtons(api);
+    expect(refs[0]).toEqual({ productId: 'p-tee', variantIds: ['tee-l', 'tee-s'] });
+    const catalog = new CatalogIndex([
+      { ...variant('tee-s', 1800, 'Small'), productId: 'p-tee', productName: 'Tee' },
+      { ...variant('mug', 1200), productId: 'p-mug', productName: 'Mug' },
+      { ...variant('tee-l', 2000, 'Large'), productId: 'p-tee', productName: 'Tee' },
+    ]);
+    const buttons = registerButtons(refs, catalog);
+    // "Gone" isn't in the local catalog, so it has no button.
+    expect(buttons.map((b) => [b.name, b.variants.map((v) => `${v.name} ${v.priceMinor}`)])).toEqual([
+      ['Tee', ['Large 2000', 'Small 1800']],
+      ['Mug', ['Default 1200']],
+    ]);
   });
 });

@@ -6,6 +6,7 @@ import { router, Stack } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, ScrollView, Text, TextInput, Vibration, View } from 'react-native';
 import { useRegister } from '@/register';
+import { RegisterButtons } from '@/register-buttons';
 import { useSession } from '@/session';
 import { useTerminal } from '@/terminal';
 import { Button, colors, ErrorText, Field, styles } from '@/ui';
@@ -92,7 +93,7 @@ function confirmLeave(onConfirm: () => void) {
 }
 
 function Sell() {
-  const { catalog, cart, setCart, checkout, register, saleId, terminal, refreshCatalog, customersOn, customer, canRefund } = useRegister();
+  const { catalog, cart, setCart, checkout, register, saleId, terminal, refreshCatalog, customersOn, customer, canRefund, buttons } = useRegister();
   const { api } = useSession();
   const [canReceive, setCanReceive] = useState(false);
   useEffect(() => {
@@ -293,6 +294,8 @@ function Sell() {
           contentContainerStyle={{ paddingHorizontal: 16, gap: 6 }}
           data={priced.lines}
           keyExtractor={(l) => l.variantId}
+          keyboardShouldPersistTaps="handled"
+          ListHeaderComponent={<RegisterButtons buttons={buttons} onAdd={add} />}
           ListEmptyComponent={
             cart.accountPaymentMinor === null ? <Text style={[styles.muted, { textAlign: 'center', marginTop: 32 }]}>Scan or search to add items.</Text> : null
           }
