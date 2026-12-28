@@ -41,8 +41,6 @@ export const SYSTEM_ROLES: readonly SystemRoleTemplate[] = [
       'timeclock.manage',
       'scheduling.read',
       'scheduling.manage',
-      'tasks.complete',
-      'tasks.manage',
       'sync.manage',
       'reports.read',
     ],
@@ -59,7 +57,6 @@ export const SYSTEM_ROLES: readonly SystemRoleTemplate[] = [
       'customers.use',
       'timeclock.punch',
       'scheduling.read',
-      'tasks.complete',
     ],
   },
 ];

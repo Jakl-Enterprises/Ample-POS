@@ -50,7 +50,7 @@ const receiptSettingsBody = z.object({
 });
 
 /**
- * The sidebar, grouped by job rather than by tool: the cashier's work first, then the back office, the team's hours and tasks, Misc, and Settings last.
+ * The sidebar, grouped by job rather than by tool: the cashier's work first, then the back office, the team's hours, Misc, and Settings last.
  * A tool's pages appear only while it is turned on, wherever they sit. A tool page not placed here lands in Misc, which is hidden while empty.
  */
 const NAV_GROUPS = ['Point of Sale', 'Inventory', 'Customers', 'End of Day', 'Reports', 'Team', 'Misc', 'Settings'] as const;
@@ -77,7 +77,6 @@ const TOOL_PAGE_GROUP: Record<string, NavGroup> = {
   '/clock': 'Team',
   '/timecards': 'Team',
   '/schedule': 'Team',
-  '/tasks': 'Team',
   '/receipts': 'Point of Sale',
   '/sync': 'Settings',
 };
@@ -100,8 +99,8 @@ const BUSINESS_PAGES: { group: NavGroup; label: string; path: string; permission
 const GROUP_ORDER: Partial<Record<NavGroup, string[]>> = {
   // Ringing up a sale first.
   'Point of Sale': ['/sales/register', '/sales', '/sales-history', '/receipts'],
-  // The people and what they may do first, then their hours and tasks.
-  Team: ['/team', '/roles', '/clock', '/timecards', '/schedule', '/tasks'],
+  // The people and what they may do first, then their hours.
+  Team: ['/team', '/roles', '/clock', '/timecards', '/schedule'],
   // The business's own setup first, then tool settings, then billing and data, then the record of who did what.
   Settings: ['/business', '/tools', '/devices', '/payments', '/sync', '/billing', '/import', '/developers', '/audit'],
 };

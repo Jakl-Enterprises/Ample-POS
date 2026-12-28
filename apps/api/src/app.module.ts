@@ -59,8 +59,6 @@ import { RegistersController, SalesController } from './sales/sales.controller';
 import { ReportsController } from './reports/reports.controller';
 import { SalesService } from './sales/sales.service';
 import { ScheduleController } from './workforce/schedule.controller';
-import { TaskItemsController } from './workforce/task-items.controller';
-import { TasksController } from './workforce/tasks.controller';
 import { TimeClockController } from './workforce/timeclock.controller';
 import { OutboxWorker } from './worker/outbox.worker';
 import { AuditController } from './platform/audit.controller';
@@ -144,8 +142,6 @@ export class AppModule {
         WooWebhookController,
         TimeClockController,
         ScheduleController,
-        TaskItemsController,
-        TasksController,
         ReportsController,
         BillingController,
         BillingWebhookController,

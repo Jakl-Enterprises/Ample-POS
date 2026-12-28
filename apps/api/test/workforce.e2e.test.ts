@@ -16,7 +16,7 @@ afterAll(async () => {
 });
 
 /** A business in Chicago with a manager and a staff member, all workforce tools on. */
-async function team(modules = ['time-clock', 'scheduling', 'tasks', 'reporting']) {
+async function team(modules = ['time-clock', 'scheduling', 'reporting']) {
   const owner = await Client.signIn(app);
   await owner.createBusiness();
   for (const m of modules) await owner.put(`/modules/${m}`, { enabled: true }).expect(200);
@@ -175,68 +175,6 @@ describe('scheduling', () => {
     await manual(manager, ids.staff, store.id, 'out', '2026-03-02T17:00').expect(201);
     const day = (await staff.get('/timeclock/timecards?from=2026-03-02&to=2026-03-02').expect(200)).body.people[0].days[0];
     expect(day).toEqual({ date: '2026-03-02', workedMinutes: 470, scheduledMinutes: 720 });
-  });
-});
-
-describe('tasks', () => {
-  it('shows each person the checklists due today for them, and records who did what', async () => {
-    const { owner, manager, staff, store, ids } = await team();
-    const make = (body: object) => manager.post('/tasks/checklists', { locationId: store.id, ...body }).expect(201);
-    const opening = (await make({ title: 'Opening', recurrence: 'daily', assigneeRoleKey: 'staff', items: ['Count float', 'Turn on lights'] })).body;
-    await make({ title: 'Mondays: deep clean', recurrence: 'weekly', weekdays: [1], items: ['Mop'] });
-    await make({ title: 'Manager only', recurrence: 'daily', assigneeRoleKey: 'manager', items: ['Bank deposit'] });
-    await make({ title: 'Set up display', recurrence: 'once', dueDate: '2026-03-01', items: ['Build stand'] });
-    await manager.post('/tasks/checklists', { title: 'Bad', recurrence: 'weekly', items: ['x'] }).expect(400);
-
-    // Monday 2 March: daily + Monday list + the overdue one-off; not the manager's.
-    const monday = (await staff.get(`/tasks/today?locationId=${store.id}&date=2026-03-02`).expect(200)).body;
-    expect(monday.lists.map((l: { checklist: { title: string }; overdue: boolean }) => [l.checklist.title, l.overdue])).toEqual([
-      ['Mondays: deep clean', false],
-      ['Opening', false],
-      ['Set up display', true],
-    ]);
-    const tuesday = (await staff.get(`/tasks/today?locationId=${store.id}&date=2026-03-03`).expect(200)).body;
-    expect(tuesday.lists.map((l: { checklist: { title: string } }) => l.checklist.title)).toEqual(['Opening', 'Set up display']);
-
-    const run = monday.lists.find((l: { checklist: { id: string } }) => l.checklist.id === opening.id);
-    const [count, lights] = run.items;
-    let view = (await staff.post(`/tasks/runs/${run.runId}/items/${count.id}/complete`, { note: 'All there' }).expect(201)).body;
-    await staff.post(`/tasks/runs/${run.runId}/items/${count.id}/complete`, {}).expect(201); // ticking twice is harmless
-    expect(view).toMatchObject({ done: 1, total: 2 });
-    expect(view.items[0].completion).toMatchObject({ completedBy: ids.staff, note: 'All there' });
-
-    // Someone else can't untick your item; a manager can, and the record stays.
-    const colleague = await owner.invite(await Client.signIn(app), 'staff');
-    await colleague.post(`/tasks/runs/${run.runId}/items/${count.id}/undo`).expect(403);
-    view = (await manager.post(`/tasks/runs/${run.runId}/items/${count.id}/undo`).expect(201)).body;
-    expect(view.done).toBe(0);
-    await staff.post(`/tasks/runs/${run.runId}/items/${lights.id}/complete`, {}).expect(201);
-
-    // The one-off list disappears once finished.
-    const display = monday.lists.find((l: { checklist: { title: string } }) => l.checklist.title === 'Set up display');
-    await staff.post(`/tasks/runs/${display.runId}/items/${display.items[0].id}/complete`, {}).expect(201);
-    const later = (await staff.get(`/tasks/today?locationId=${store.id}&date=2026-03-04`).expect(200)).body;
-    expect(later.lists.map((l: { checklist: { title: string } }) => l.checklist.title)).toEqual(['Opening']);
-
-    const sql = adminSql();
-    try {
-      const rows = await sql`select completed_by, undone_by from checklist_completions where run_id = ${run.runId} and item_id = ${count.id}`;
-      expect(rows).toEqual([{ completed_by: ids.staff, undone_by: ids.manager }]);
-    } finally {
-      await sql.end();
-    }
-  });
-
-  it('edits items without losing history', async () => {
-    const { manager, store } = await team();
-    const list = (await manager.post('/tasks/checklists', { locationId: store.id, title: 'Close', recurrence: 'daily', items: ['Lock door', 'Alarm'] }).expect(201)).body;
-    const updated = (await manager
-      .patch(`/tasks/checklists/${list.id}`, { items: [{ label: 'Set alarm' , id: list.items[1].id }, { label: 'Lights off' }] })
-      .expect(200)).body;
-    expect(updated.items.map((i: { label: string }) => i.label)).toEqual(['Set alarm', 'Lights off']);
-    await manager.patch(`/tasks/checklists/${list.id}`, { items: [{ id: randomUUID(), label: 'x' }] }).expect(400);
-    await manager.patch(`/tasks/checklists/${list.id}`, { archived: true }).expect(200);
-    expect((await manager.get('/tasks/checklists').expect(200)).body).toEqual([]);
   });
 });
 

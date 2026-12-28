@@ -1,7 +1,7 @@
 # POS Hub
 
 A modular, multi-tenant point-of-sale platform. Each business picks the modules it
-needs (catalog, inventory, checkout, time clock, scheduling, tasks, website sync,
+needs (catalog, inventory, checkout, time clock, scheduling, website sync,
 reporting) on one shared foundation of businesses, locations, people, roles,
 devices and an audit trail.
 
@@ -18,7 +18,7 @@ devices and an audit trail.
 | 4b | Native register app with the Stripe Terminal reader SDK | **Done** |
 | 5 | Shopify sync (mappings, field ownership, webhooks, reconciliation) | **Done** |
 | 5 | WooCommerce sync (same model as Shopify, one stock location) | **Done** |
-| 6 | Time clock, tasks, scheduling, reporting | **Done** |
+| 6 | Time clock, scheduling, reporting (Tasks was retired later) | **Done** |
 | 6 | Team members added by hand, with PIN sign-in and clock-in | **Done** |
 | 7 | Subscription billing tied to enabled modules | **Done** |
 | 8 | Customers: profiles, purchase history, receipts to the customer | **Done** |
@@ -360,7 +360,7 @@ Shopify sync:
   WooCommerce turned off after failed deliveries. Reconciliation runs on the
   same schedule as Shopify's.
 
-## Time clock, scheduling, tasks and reports
+## Time clock, scheduling and reports
 
 - **Punches are permanent.** Clocking in, out and breaks adds a row to
   `time_punches`; the database refuses updates and deletes except the void
@@ -376,16 +376,10 @@ Shopify sync:
   With the time clock on, timecards show scheduled minutes next to worked.
   The schedule has a Week view (shifts by person) and a Month view (a calendar
   of the month, with Publish this month); a day's number opens its week.
-- **Tasks.** Checklists run once, daily or on chosen weekdays, for a person, a
-  role or everyone at a location. Each day gets its own run; ticking an item
-  records who and when, and an unfinished one-off list carries over. One-off
-  tasks (the Tasks tab) have a title, notes, a due date and a priority, and move
-  from To do to In progress to Done. Anyone can give themselves a task; managers
-  (`tasks.manage`) can give tasks to anyone active in the business, and see,
-  edit and delete everyone's. Whoever made a task can edit or delete it, and
-  whoever it's given to can move it along. Who a manager may give tasks to is
-  decided in one place (`assertCanAssign`), so it can narrow to their own
-  reports once the management structure exists.
+- **Tasks was retired.** The tool, its checklists and one-off tasks, and their
+  saved data were removed (migration `0053_remove_tasks.sql`). Businesses that
+  paid for it have the charge taken off their subscription, and its
+  permissions are gone from roles and API keys.
 - **Reports.** Sales by store day (gross, discounts, tax, refunds, net), totals
   by payment method, top products and a CSV download; stock value at cost; and
   hours worked with net sales per labor hour. Each section appears when its
@@ -423,7 +417,7 @@ super admin made, so the website always matches what companies are billed.
   | Pro     | $79/mo         | $39/mo              | 10                          |
 
   Every plan includes the point of sale, product catalog, reports, customers,
-  loyalty and purchase orders. Inventory, time clock, scheduling, tasks and
+  loyalty and purchase orders. Inventory, time clock, scheduling and
   gift cards are paid add-ons at $4.99/mo each, charged per active location
   (the super admin can change any of these prices). Opening a register
   past the plan's limit returns `409 register_limit`.

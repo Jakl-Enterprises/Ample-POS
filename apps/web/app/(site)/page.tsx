@@ -9,7 +9,7 @@ const HIGHLIGHTS = [
   ['Sell anywhere in the store', 'A fast register on any tablet or phone. Scan, take cash, cards or gift cards, and split payments.'],
   ['Know what you have', 'Stock counts, transfers between stores and purchase orders that update inventory the moment a delivery arrives.'],
   ['Bring customers back', 'Customer profiles, emailed receipts and loyalty points they can spend at the counter.'],
-  ['Run your team', 'Time clock, schedules and checklists, with timecards ready for payroll.'],
+  ['Run your team', 'Time clock and schedules, with timecards ready for payroll.'],
   ['See how you’re doing', 'Sales, inventory and labor reports for every store, or all of them at once.'],
   ['Sell online too', 'Sync the website you already have, or let us build one, sharing products, prices and stock with the register.'],
 ] as const;

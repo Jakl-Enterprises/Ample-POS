@@ -104,7 +104,7 @@ describe('billing (simulated)', () => {
     // Reading stays available, as do included tools and the rest of the hub.
     await owner.get('/timeclock/me').expect(200);
     await owner.post('/catalog/products', { name: 'Mug', variants: [{ name: 'Default', sku: unique('MUG'), priceMinor: 1200 }] }).expect(201);
-    await owner.put('/modules/tasks', { enabled: true }).expect(200);
+    await owner.put('/modules/scheduling', { enabled: true }).expect(200);
 
     const res = await owner.post('/billing/checkout').expect(201);
     expect(res.body).toEqual({ subscribed: true });
@@ -264,14 +264,14 @@ describe('billing (stripe)', () => {
     expect(summary).toMatchObject({ standing: 'active', canManageOnline: true, subscription: { status: 'trialing' } });
 
     // A tool turned on after checkout is added to the subscription by the worker.
-    await owner.put('/modules/tasks', { enabled: true }).expect(200);
+    await owner.put('/modules/scheduling', { enabled: true }).expect(200);
     await stripeApp.get(OutboxWorker).runOnce();
     expect(fake.updates.at(-1)).toEqual({
       id: 'sub_1',
       items: [
         { moduleId: 'plan:starter', quantity: 1, unitMinor: 3900 },
         { moduleId: 'time-clock', quantity: 1, unitMinor: 499 },
-        { moduleId: 'tasks', quantity: 1, unitMinor: 499 },
+        { moduleId: 'scheduling', quantity: 1, unitMinor: 499 },
       ],
     });
 

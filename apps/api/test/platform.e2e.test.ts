@@ -126,7 +126,7 @@ describe('modules', () => {
     const owner = await Client.signIn(app);
     await owner.createBusiness();
     await owner.put('/billing/website', { addon: 'simple' }).expect(200);
-    for (const m of ['catalog', 'pos', 'customers', 'gift-cards', 'time-clock', 'scheduling', 'tasks', 'ecommerce-sync']) await owner.put(`/modules/${m}`, { enabled: true }).expect(200);
+    for (const m of ['catalog', 'pos', 'customers', 'gift-cards', 'time-clock', 'scheduling', 'ecommerce-sync']) await owner.put(`/modules/${m}`, { enabled: true }).expect(200);
 
     const ownerNav = await owner.get('/navigation').expect(200);
     const titles = ownerNav.body.sections.map((s: { title: string }) => s.title);
@@ -139,7 +139,7 @@ describe('modules', () => {
     expect(items('Inventory', ownerNav)[0]).toBe('Products');
     expect(items('Customers', ownerNav)).toEqual(['Customers', 'Gift cards']);
     expect(items('End of Day', ownerNav)).toEqual(['Registers']);
-    expect(items('Team', ownerNav)).toEqual(['Team', 'Roles', 'Clock in / out', 'Timecards', 'Schedule', 'Tasks']);
+    expect(items('Team', ownerNav)).toEqual(['Team', 'Roles', 'Clock in / out', 'Timecards', 'Schedule']);
     expect(items('Settings', ownerNav)).toEqual([
       'Business details',
       'Modules',
@@ -166,7 +166,7 @@ describe('modules', () => {
     const staffNav = await staff.get('/navigation').expect(200);
     expect(staffNav.body.sections.map((s: { title: string }) => s.title)).toEqual(['Point of Sale', 'Inventory', 'Customers', 'Team', 'Settings']);
     expect(items('Point of Sale', staffNav)[0]).toBe('Make a Sale');
-    expect(items('Team', staffNav)).toEqual(['Clock in / out', 'Schedule', 'Tasks']);
+    expect(items('Team', staffNav)).toEqual(['Clock in / out', 'Schedule']);
     // No register permission, so no End of Day group; Business details stays open to look at, as Locations was.
     expect(items('Settings', staffNav)).toEqual(['Business details']);
   });
@@ -174,7 +174,7 @@ describe('modules', () => {
   it('records module changes in the audit log and outbox', async () => {
     const owner = await Client.signIn(app);
     const tenantId = await owner.createBusiness();
-    await owner.put('/modules/tasks', { enabled: true }).expect(200);
+    await owner.put('/modules/scheduling', { enabled: true }).expect(200);
 
     const audit = await owner.get('/audit').expect(200);
     expect(audit.body.entries.map((e: { action: string }) => e.action)).toEqual(['module.enabled', 'tenant.created']);
@@ -182,7 +182,7 @@ describe('modules', () => {
     const sql = adminSql();
     try {
       const events = await sql`select topic, payload from outbox where tenant_id = ${tenantId}`;
-      expect(events).toEqual([{ topic: 'module.enabled', payload: { moduleId: 'tasks' } }]);
+      expect(events).toEqual([{ topic: 'module.enabled', payload: { moduleId: 'scheduling' } }]);
     } finally {
       await sql.end();
     }

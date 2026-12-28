@@ -38,7 +38,6 @@ export default async function Dashboard({ params }: { params: Promise<{ tenantId
       ['/customers', 'Customers', 'Profiles and purchase history'],
       ['/inventory', 'Stock levels', 'What you have, store by store'],
       ['/reports', 'Reports', 'Sales, stock and labor'],
-      ['/tasks', 'Tasks', 'Opening and closing checklists'],
     ] as const
   )
     .filter(([path]) => paths.has(path))

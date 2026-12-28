@@ -6,7 +6,6 @@ export const MODULE_IDS = [
   'pos',
   'time-clock',
   'scheduling',
-  'tasks',
   'ecommerce-sync',
   'reporting',
   'customers',
@@ -132,23 +131,6 @@ export const MODULES: readonly ModuleDefinition[] = [
       { key: 'scheduling.manage', description: 'Build and publish schedules' },
     ],
     nav: [{ label: 'Schedule', path: '/schedule', permission: 'scheduling.read' }],
-    phase: 6,
-    monthlyPriceMinor: 499,
-  },
-  {
-    id: 'tasks',
-    name: 'Tasks',
-    description: 'Checklists, assignments and completion records.',
-    version: '0.1.0',
-    dependsOn: [],
-    permissions: [
-      { key: 'tasks.complete', description: 'Complete assigned tasks' },
-      { key: 'tasks.manage', description: 'Create and assign tasks' },
-    ],
-    nav: [
-      // One entry: the Today tab for ticking tasks off, the Checklists tab for building them.
-      { label: 'Tasks', path: '/tasks', anyOf: ['tasks.complete', 'tasks.manage'] },
-    ],
     phase: 6,
     monthlyPriceMinor: 499,
   },

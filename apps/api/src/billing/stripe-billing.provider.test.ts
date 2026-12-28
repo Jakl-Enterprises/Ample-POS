@@ -69,7 +69,7 @@ describe('StripeBillingProvider', () => {
           },
         },
       },
-      { body: { data: [price('price_tasks', 'tasks', 499)] } },
+      { body: { data: [price('price_scheduling', 'scheduling', 499)] } },
       {
         body: {
           id: 'sub_1',
@@ -80,7 +80,7 @@ describe('StripeBillingProvider', () => {
             data: [
               { id: 'si_base', quantity: 1, current_period_end: 1782864000, price: price('price_base', 'base', 0) },
               { id: 'si_pos', quantity: 3, current_period_end: 1782864000, price: price('price_pos', 'pos', 4900) },
-              { id: 'si_tasks', quantity: 3, current_period_end: 1782864000, price: price('price_tasks', 'tasks', 499) },
+              { id: 'si_scheduling', quantity: 3, current_period_end: 1782864000, price: price('price_scheduling', 'scheduling', 499) },
             ],
           },
         },
@@ -92,7 +92,7 @@ describe('StripeBillingProvider', () => {
       sub,
       [
         { moduleId: 'pos', quantity: 3 },
-        { moduleId: 'tasks', quantity: 3 },
+        { moduleId: 'scheduling', quantity: 3 },
       ],
       'items-abc',
     );
@@ -100,7 +100,7 @@ describe('StripeBillingProvider', () => {
     expect(stripe.calls[2]).toMatchObject({ method: 'POST', url: '/subscriptions/sub_1' });
     expect(stripe.calls[2]!.body).toBe(
       'items[0][id]=si_pos&items[0][quantity]=3&items[1][id]=si_inv&items[1][deleted]=true' +
-        '&items[2][price]=price_tasks&items[2][quantity]=3&proration_behavior=create_prorations',
+        '&items[2][price]=price_scheduling&items[2][quantity]=3&proration_behavior=create_prorations',
     );
     // The period end comes from the items on newer API versions; the base item is not a tool.
     expect(result).toEqual({
@@ -110,7 +110,7 @@ describe('StripeBillingProvider', () => {
       cancelAtPeriodEnd: false,
       items: [
         { moduleId: 'pos', quantity: 3, unitMinor: 4900 },
-        { moduleId: 'tasks', quantity: 3, unitMinor: 499 },
+        { moduleId: 'scheduling', quantity: 3, unitMinor: 499 },
       ],
     });
   });
