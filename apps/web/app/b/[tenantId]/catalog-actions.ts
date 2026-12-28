@@ -59,7 +59,7 @@ export async function createProduct(tenantId: string, _: ActionState, form: Form
     ({ id } = await api<{ id: string }>('/catalog/products', {
       tenantId,
       method: 'POST',
-      body: { name: str(form, 'name'), category: str(form, 'category') ?? null, variants },
+      body: { name: str(form, 'name'), category: str(form, 'category') ?? null, quickKey: form.get('quickKey') === 'on', variants },
     }));
   });
   if (result?.error) return result;
@@ -77,6 +77,7 @@ export async function updateProduct(tenantId: string, productId: string, version
         category: str(form, 'category') ?? null,
         description: str(form, 'description') ?? null,
         status: str(form, 'status'),
+        quickKey: form.get('quickKey') === 'on',
       },
     });
     revalidatePath(`/b/${tenantId}/catalog`, 'layout');

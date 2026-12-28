@@ -171,6 +171,8 @@ export const products = pgTable('products', {
   status: text('status', { enum: ['active', 'archived'] })
     .notNull()
     .default('active'),
+  /** Shown on the register's Favourites tab. */
+  quickKey: boolean('quick_key').notNull().default(false),
   version: integer('version').notNull().default(1),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
@@ -289,6 +291,19 @@ export const tenantCounters = pgTable(
   },
   (t) => [primaryKey({ columns: [t.tenantId, t.name] })],
 );
+
+/** A cart parked at the register; any register at the location can resume it. */
+export const heldSales = pgTable('held_sales', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id').notNull(),
+  locationId: uuid('location_id').notNull(),
+  label: text('label'),
+  customerId: uuid('customer_id'),
+  lines: jsonb('lines').notNull(),
+  itemCount: integer('item_count').notNull(),
+  heldBy: uuid('held_by').notNull(),
+  createdAt: createdAt(),
+});
 
 export const registerSessions = pgTable('register_sessions', {
   id: uuid('id').primaryKey().defaultRandom(),

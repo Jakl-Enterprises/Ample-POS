@@ -50,17 +50,80 @@ export async function findProducts(tenantId: string, query: string): Promise<Res
   });
 }
 
+export interface HeldSaleSummary {
+  id: string;
+  label: string | null;
+  itemCount: number;
+  createdAt: string;
+  customerName: string | null;
+  heldBy: string | null;
+}
+
+export type HeldLine =
+  | { variantId: string; quantity: number; discountMinor: number; unitPriceMinor?: number }
+  | { custom: { description: string; unitPriceMinor: number; quantity: number; discountMinor: number } }
+  | { giftCard: { code?: string; amountMinor: number } }
+  | { accountPayment: { amountMinor: number } };
+
+export interface ResumedSale {
+  label: string | null;
+  customer: { id: string; name: string; email: string | null; phone: string | null } | null;
+  /** key: the variant id, or custom:… for a custom item; override: a typed price for a catalog item. */
+  items: (CatalogHit & { key: string; quantity: number; discountMinor: number; custom?: boolean; override?: number })[];
+  giftCards: { code?: string; amountMinor: number }[];
+  accountPaymentMinor: number | null;
+  /**
+   * Lines left out: items archived since the sale was held, custom items for a cashier without
+   * pos.price_override, or a payment on account whose customer is gone.
+   */
+  dropped: number;
+}
+
+/** Sales held at this register's location, oldest first. */
+export async function heldSales(tenantId: string): Promise<Result<HeldSaleSummary[]>> {
+  return call(() => api<HeldSaleSummary[]>('/registers/held', { tenantId }));
+}
+
+export async function holdSale(tenantId: string, input: { label?: string; customerId: string | null; lines: HeldLine[] }): Promise<Result<{ id: string }>> {
+  return call(() => api<{ id: string }>('/registers/held', { tenantId, method: 'POST', body: input }));
+}
+
+export async function resumeHeldSale(tenantId: string, id: string): Promise<Result<ResumedSale>> {
+  return call(() => api<ResumedSale>(`/registers/held/${id}/resume`, { tenantId, method: 'POST' }));
+}
+
+export async function discardHeldSale(tenantId: string, id: string): Promise<Result<null>> {
+  return call(async () => {
+    await api(`/registers/held/${id}`, { tenantId, method: 'DELETE' });
+    return null;
+  });
+}
+
+export interface QuickKeyItem {
+  id: string;
+  name: string;
+  variants: { id: string; name: string; sku: string | null; priceMinor: number }[];
+}
+
+export interface QuickKeys {
+  categories: { name: string; count: number }[];
+  favourites: number;
+  items: QuickKeyItem[];
+  /** The tab holds more products than the grid shows. */
+  more: boolean;
+}
+
+/** The register's tap grid: Favourites, or one category's products. */
+export async function quickKeys(tenantId: string, category?: string): Promise<Result<QuickKeys>> {
+  return call(() => api<QuickKeys>(`/catalog/quick-keys${category ? `?category=${encodeURIComponent(category)}` : ''}`, { tenantId }));
+}
+
 export async function createSale(
   tenantId: string,
   input: {
     id: string;
     registerSessionId: string;
-    lines: (
-      | { variantId: string; quantity: number; discountMinor: number; unitPriceMinor?: number }
-      | { custom: { description: string; unitPriceMinor: number; quantity: number; discountMinor: number } }
-      | { giftCard: { code?: string; amountMinor: number } }
-      | { accountPayment: { amountMinor: number } }
-    )[];
+    lines: HeldLine[];
     customerId?: string | null;
   },
 ): Promise<Result<Sale>> {

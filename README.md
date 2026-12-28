@@ -120,6 +120,21 @@ suppliers.
   catalog price replaced), and the sale page shows "price changed from…".
   Typed prices stay put if the customer changes; the customer's discount %
   still applies.
+- **Holding sales.** *Hold sale* (under the cart, with an optional name such as
+  "Blue jacket") parks the cart, its customer, gift cards and any payment on
+  account, so the cashier can serve the next person. *Held sales (N)* beside the
+  search box lists what's on hold at that location; any register open there can
+  *Resume* one into an empty cart (prices come from the catalog at that moment,
+  except prices typed with *Change price*; items archived meanwhile, and custom
+  items for a cashier without `pos.price_override`, are left out and the register
+  says so) or *Discard* it.
+  Resuming removes it at once, so two registers can't both take it. Up to 50 per
+  location. Holding, resuming and discarding are in the audit log.
+- **Quick keys.** Under the search box, the web register shows tappable product
+  buttons: a *Favourites* tab (tick *Show on the register's Favourites tab* on a
+  product) and one tab per category. A product with several variants opens its
+  options; one with a single variant goes straight into the cart. Up to 200
+  products a tab; archived products and variants are left out.
 - **Sales.** The server prices every sale from the catalog. Prices are entered
   before tax; each location has a sales tax rate, and tax is rounded per line.
   Line discounts need `pos.discount`. A sale completes once its payments cover

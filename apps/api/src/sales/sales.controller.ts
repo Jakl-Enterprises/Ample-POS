@@ -16,14 +16,15 @@ const openRegisterBody = z.object({ locationId: uuid, openingFloatMinor: minor }
 const closeRegisterBody = z.object({ countedCashMinor: minor });
 const registersQuery = z.object({ status: z.enum(['open', 'closed']).optional(), limit: z.coerce.number().int().min(1).max(100).default(50) });
 
-const saleBody = z.object({
-  id: uuid,
-  registerSessionId: uuid,
-  lines: z
-    .array(
-      z.union([
-        // unitPriceMinor: a price the cashier typed instead of the catalog's (needs pos.price_override).
-  z.object({ variantId: uuid, quantity: z.number().int().min(1).max(10_000), discountMinor: minor.default(0), unitPriceMinor: z.number().int().min(0).max(100_000_000).optional() }),
+/** One line of a sale as the register sends it (also what a held sale keeps). */
+export const saleLine = z.union([
+  // unitPriceMinor: a price the cashier typed instead of the catalog's (needs pos.price_override).
+  z.object({
+    variantId: uuid,
+    quantity: z.number().int().min(1).max(10_000),
+    discountMinor: minor.default(0),
+    unitPriceMinor: z.number().int().min(0).max(100_000_000).optional(),
+  }),
   // Something not in the catalog, at a price the cashier typed (needs pos.price_override).
   z.object({
     custom: z.object({
@@ -33,14 +34,16 @@ const saleBody = z.object({
       discountMinor: minor.default(0),
     }),
   }),
-        // Selling a gift card: a new or existing code (to reload), or none to make one up.
-        z.object({ giftCard: z.object({ code: z.string().trim().max(64).optional(), amountMinor: z.number().int().min(1).max(1_000_000) }) }),
-        // A payment on the sale's customer's charge account.
-        z.object({ accountPayment: z.object({ amountMinor: z.number().int().min(1).max(100_000_000) }) }),
-      ]),
-    )
-    .min(1)
-    .max(200),
+  // Selling a gift card: a new or existing code (to reload), or none to make one up.
+  z.object({ giftCard: z.object({ code: z.string().trim().max(64).optional(), amountMinor: z.number().int().min(1).max(1_000_000) }) }),
+  // A payment on the sale's customer's charge account.
+  z.object({ accountPayment: z.object({ amountMinor: z.number().int().min(1).max(100_000_000) }) }),
+]);
+
+const saleBody = z.object({
+  id: uuid,
+  registerSessionId: uuid,
+  lines: z.array(saleLine).min(1).max(200),
   note: z.string().trim().max(500).optional(),
   customerId: uuid.nullable().optional(),
 });

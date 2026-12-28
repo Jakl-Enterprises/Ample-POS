@@ -50,6 +50,7 @@ import { StripeBillingProvider } from './billing/stripe-billing.provider';
 import { SimulatedCardProvider } from './payments/simulated.provider';
 import { StripeCardProvider } from './payments/stripe.provider';
 import { WebhooksController } from './payments/webhooks.controller';
+import { HeldSalesController } from './sales/held-sales.controller';
 import { RegistersController, SalesController } from './sales/sales.controller';
 import { ReportsController } from './reports/reports.controller';
 import { SalesService } from './sales/sales.service';
@@ -124,6 +125,7 @@ export class AppModule {
         InventoryController,
         CountsController,
         RegistersController,
+        HeldSalesController,
         SalesController,
         ReceiptsController,
         SalesHistoryController,

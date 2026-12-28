@@ -179,6 +179,8 @@ export interface Product {
   description: string | null;
   category: string | null;
   status: 'active' | 'archived';
+  /** Shown on the register's Favourites tab. */
+  quickKey: boolean;
   version: number;
   variants: Variant[];
 }
