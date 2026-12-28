@@ -84,7 +84,8 @@ describe('receipt layout', () => {
         { id: 't', type: 'text', text: 'again' },
       ],
     });
-    expect(layout.map((b) => b.type)).toEqual(['phone', 'totals', 'text', 'text', 'items']);
+    // Items come back; a layout saved before the receipt barcode existed gets it at the end.
+    expect(layout.map((b) => b.type)).toEqual(['phone', 'totals', 'text', 'text', 'items', 'barcode']);
     expect(layout[0]).toEqual({ id: 'phone', type: 'phone', text: '555-0100' });
     expect(layout[1]).toEqual({ id: 'totals', type: 'totals', labels: { total: 'Due' } });
     expect(layout[2]!.text).toHaveLength(300);

@@ -85,7 +85,8 @@ describe('receipts', () => {
     expect(saved.website).toBeUndefined(); // hidden
 
     const receipt = (await owner.get(`/sales/${sale.id}/receipt`).expect(200)).body;
-    expect(receipt.layout.map((b: { type: string }) => b.type)).toEqual(['businessName', 'phone', 'items', 'totals', 'signature', 'logo', 'website']);
+    // A layout saved without the receipt barcode (from before it existed) gets it at the end.
+    expect(receipt.layout.map((b: { type: string }) => b.type)).toEqual(['businessName', 'phone', 'items', 'totals', 'signature', 'logo', 'website', 'barcode']);
     expect(receipt.business).toMatchObject({ phone: '(312) 555-0199', website: null });
 
     // Unknown blocks are refused; staff can't change it.
