@@ -50,6 +50,50 @@ export async function findProducts(tenantId: string, query: string): Promise<Res
   });
 }
 
+export interface HeldSaleSummary {
+  id: string;
+  label: string | null;
+  itemCount: number;
+  createdAt: string;
+  customerName: string | null;
+  heldBy: string | null;
+}
+
+export type HeldLine =
+  | { variantId: string; quantity: number; discountMinor: number }
+  | { giftCard: { code?: string; amountMinor: number } }
+  | { accountPayment: { amountMinor: number } };
+
+export interface ResumedSale {
+  label: string | null;
+  customer: { id: string; name: string; email: string | null; phone: string | null } | null;
+  items: (CatalogHit & { quantity: number; discountMinor: number })[];
+  giftCards: { code?: string; amountMinor: number }[];
+  accountPaymentMinor: number | null;
+  /** Items archived since the sale was held, or a payment on account whose customer is gone. */
+  dropped: number;
+}
+
+/** Sales held at this register's location, oldest first. */
+export async function heldSales(tenantId: string): Promise<Result<HeldSaleSummary[]>> {
+  return call(() => api<HeldSaleSummary[]>('/registers/held', { tenantId }));
+}
+
+export async function holdSale(tenantId: string, input: { label?: string; customerId: string | null; lines: HeldLine[] }): Promise<Result<{ id: string }>> {
+  return call(() => api<{ id: string }>('/registers/held', { tenantId, method: 'POST', body: input }));
+}
+
+export async function resumeHeldSale(tenantId: string, id: string): Promise<Result<ResumedSale>> {
+  return call(() => api<ResumedSale>(`/registers/held/${id}/resume`, { tenantId, method: 'POST' }));
+}
+
+export async function discardHeldSale(tenantId: string, id: string): Promise<Result<null>> {
+  return call(async () => {
+    await api(`/registers/held/${id}`, { tenantId, method: 'DELETE' });
+    return null;
+  });
+}
+
 export interface QuickKeyItem {
   id: string;
   name: string;

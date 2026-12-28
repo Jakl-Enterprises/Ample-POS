@@ -541,7 +541,7 @@ export class SalesService {
   }
 
   /** Customers must be turned on, the cashier allowed to use them, and the customer must exist in this business. */
-  private async checkCustomer(customerId: string) {
+  async checkCustomer(customerId: string) {
     const [on] = await this.db.tx
       .select({ enabled: schema.tenantModules.enabled })
       .from(schema.tenantModules)
