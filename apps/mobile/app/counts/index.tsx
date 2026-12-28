@@ -6,6 +6,7 @@ import { Alert, FlatList, Pressable, RefreshControl, Text, View } from 'react-na
 import { loadCatalog, refreshCatalog } from '@/catalog-cache';
 import { getMeta, setMeta } from '@/db';
 import { useSession } from '@/session';
+import { switchUser } from '@/switch-user';
 import { useSync } from '@/sync';
 import { Button, colors, ErrorText, Field, styles } from '@/ui';
 
@@ -19,8 +20,9 @@ interface CountSummary {
 const CACHE_KEY = 'openCounts';
 
 export default function Counts() {
-  const { api, session, leaveBusiness, signOut } = useSession();
-  const { last, flush, engine } = useSync();
+  const { api, session, leaveBusiness, signOut, switchUser: endSignIn } = useSession();
+  const sync = useSync();
+  const { last, flush, engine } = sync;
   const [revoked, setRevoked] = useState(false);
   const [counts, setCounts] = useState<CountSummary[]>([]);
   const [offline, setOffline] = useState(false);
@@ -100,10 +102,19 @@ export default function Counts() {
     ]);
   };
 
+  // Android shows at most three buttons in an alert, so the rarer choices sit one level down.
   const menu = () =>
-    Alert.alert(session.device?.name ?? 'Device', `${session.tenantName} · ${session.email}`, [
-      { text: 'Unpair device', style: 'destructive', onPress: () => void confirmLeave('Unpair', leaveBusiness) },
-      { text: 'Sign out', style: 'destructive', onPress: () => void confirmLeave('Sign out', signOut) },
+    Alert.alert(session.device?.name ?? 'Device', `${session.tenantName} · ${session.email ?? session.userName ?? ''}`, [
+      { text: 'Switch user', onPress: () => void switchUser(sync, endSignIn) },
+      {
+        text: 'More…',
+        onPress: () =>
+          Alert.alert(session.device?.name ?? 'Device', undefined, [
+            { text: 'Unpair device', style: 'destructive', onPress: () => void confirmLeave('Unpair', leaveBusiness) },
+            { text: 'Sign out', style: 'destructive', onPress: () => void confirmLeave('Sign out', signOut) },
+            { text: 'Cancel', style: 'cancel' },
+          ]),
+      },
       { text: 'Cancel', style: 'cancel' },
     ]);
 

@@ -7,6 +7,9 @@ export interface Session {
   apiUrl: string;
   token?: string;
   email?: string;
+  /** Set when someone signed in on this device with their PIN (no email). */
+  userName?: string;
+  pinSignIn?: boolean;
   tenantId?: string;
   tenantName?: string;
   /** "<deviceId>.<secret>" from the pairing QR code. Stored only in the secure keychain. */
@@ -24,6 +27,11 @@ interface SessionValue {
   /** Forget the business and device (and their local data); keep the sign-in. */
   leaveBusiness(): Promise<void>;
   signOut(): Promise<void>;
+  /**
+   * End this person's sign-in but keep the device paired, with its business,
+   * products and anything still waiting to upload, ready for the next person's PIN.
+   */
+  switchUser(): Promise<void>;
 }
 
 const KEY = 'ample-pos.session';
@@ -59,6 +67,15 @@ export function SessionProvider({ defaultApiUrl, children }: { defaultApiUrl: st
       leaveBusiness: async () => {
         await clearLocalData();
         await save({ apiUrl: session.apiUrl, token: session.token, email: session.email });
+      },
+      switchUser: async () => {
+        if (session.token) {
+          await new ApiClient({ baseUrl: session.apiUrl, token: session.token })
+            .post('/auth/logout')
+            .catch(() => {});
+        }
+        const { token: _t, email: _e, userName: _u, pinSignIn: _p, ...device } = session;
+        await save(device);
       },
       signOut: async () => {
         // End the session on the server too; signing out still works offline.

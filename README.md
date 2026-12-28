@@ -640,6 +640,17 @@ except Owner) and a starting PIN like 1234.
   accept an invitation, or touch password or two-step settings. Suspending
   someone ends their PIN sign-ins at once. PIN members can't be made owners:
   owner powers stay behind an email and password.
+- **On the tablet app.** A paired register or handheld works like a location's
+  link: with no one signed in it shows *Who's signing in?*, people tap their
+  name and type their PIN on the number pad (choosing their own the first
+  time), and the device's location is where they sign in. The device's own
+  pairing credential is what lets it ask (`/pin-device/people` and
+  `/pin-device/login`). *More → Switch user* on the register (or the handheld's
+  menu) ends that person's sign-in and brings the names back; the device stays
+  paired, keeps its products, and an open register stays open for the next
+  person. Count entries still waiting to upload must upload before switching,
+  so they're saved under the right person. When a 12-hour PIN sign-in runs
+  out, the register goes back to the names. *Sign in with email* is still there.
 
 ## Card payments (merchant setup)
 

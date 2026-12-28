@@ -5,6 +5,8 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { useRegister } from '@/register';
 import { useSession } from '@/session';
+import { switchUser } from '@/switch-user';
+import { useSync } from '@/sync';
 import { colors, styles } from '@/ui';
 
 interface Item {
@@ -22,7 +24,8 @@ interface Item {
  */
 export default function RegisterMenu() {
   const { refreshCatalog, catalogSyncedAt, canRefund } = useRegister();
-  const { api } = useSession();
+  const { api, session, switchUser: endSignIn } = useSession();
+  const sync = useSync();
   const [canReceive, setCanReceive] = useState(false);
   const [updating, setUpdating] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
@@ -69,6 +72,11 @@ export default function RegisterMenu() {
     {
       title: 'Register',
       items: [
+        {
+          label: 'Switch user',
+          hint: `Signed in as ${session.userName ?? session.email ?? 'you'}. The next person signs in with their PIN`,
+          onPress: () => void switchUser(sync, endSignIn),
+        },
         { label: 'Card reader', hint: 'Connect or change the card reader', onPress: go('/register/reader') },
         { label: 'Close register', hint: 'Count the drawer and end the shift', onPress: go('/register/close'), danger: true },
       ],

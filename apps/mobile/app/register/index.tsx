@@ -7,6 +7,8 @@ import { ActivityIndicator, Alert, FlatList, Pressable, ScrollView, Text, TextIn
 import { useRegister } from '@/register';
 import { RegisterButtons } from '@/register-buttons';
 import { useSession } from '@/session';
+import { switchUser } from '@/switch-user';
+import { useSync } from '@/sync';
 import { useTerminal } from '@/terminal';
 import { Button, colors, ErrorText, Field, styles } from '@/ui';
 
@@ -26,7 +28,8 @@ export default function RegisterScreen() {
 }
 
 function OpenRegister({ loadError }: { loadError: string | null }) {
-  const { session, leaveBusiness, signOut } = useSession();
+  const { session, leaveBusiness, signOut, switchUser: endSignIn } = useSession();
+  const sync = useSync();
   const { checkout, reloadRegister } = useRegister();
   const [float, setFloat] = useState('');
   const [busy, setBusy] = useState(false);
@@ -62,6 +65,7 @@ function OpenRegister({ loadError }: { loadError: string | null }) {
       <ErrorText>{error || loadError}</ErrorText>
       <Button title="Open register" onPress={open} busy={busy} />
       <View style={{ height: 24 }} />
+      <Button title={`Switch user (${session.userName ?? session.email ?? ''})`} variant="secondary" onPress={() => void switchUser(sync, endSignIn)} />
       <Button
         title="Leave this business"
         variant="secondary"
@@ -73,7 +77,7 @@ function OpenRegister({ loadError }: { loadError: string | null }) {
         }
       />
       <Button
-        title={`Sign out (${session.email ?? ''})`}
+        title={`Sign out (${session.email ?? session.userName ?? ''})`}
         variant="danger"
         onPress={async () => {
           await signOut();

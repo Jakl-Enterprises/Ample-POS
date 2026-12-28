@@ -4,7 +4,7 @@ import { AppState } from 'react-native';
 import { useSession } from './session';
 import { SqliteEntryStore } from './sqlite-store';
 
-interface SyncValue {
+export interface SyncValue {
   engine: SyncEngine;
   /** Result of the most recent flush, for the status banner. */
   last: (FlushResult & { at: Date }) | null;
