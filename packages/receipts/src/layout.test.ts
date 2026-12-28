@@ -103,4 +103,27 @@ describe('receipt layout', () => {
     const hidden = nameFirst.map((b) => (b.type === 'logo' ? { ...b, hidden: true } : b));
     expect(at(receiptEscPos({ ...receipt, logo, layout: hidden }))).toBe(-1);
   });
+
+  it('leaves the business name off where the separate receipt logo prints, and keeps it with the business logo', () => {
+    const logo = { png: 'iVBORw0KGgo=', raster: { width: 8, height: 1, data: Buffer.from([0xff]).toString('base64') } };
+    const layout: ReceiptBlock[] = [
+      { id: 'logo', type: 'logo' },
+      { id: 'divider-1', type: 'divider' },
+      { id: 'businessName', type: 'businessName' },
+      { id: 'divider-2', type: 'divider' },
+      { id: 'items', type: 'items' },
+    ];
+    const withReceiptLogo = { ...receipt, logo, layout, receiptLogo: true };
+    expect(receiptHtml(withReceiptLogo)).not.toContain('<h1>');
+    // No doubled divider where the name was.
+    expect(receiptHtml(withReceiptLogo)).not.toMatch(/<hr>\s*<hr>/);
+    expect(String.fromCharCode(...receiptEscPos(withReceiptLogo))).not.toContain('Corner Cafe');
+    // Plain text has no picture, so the name stays there.
+    expect(receiptText(withReceiptLogo)).toContain('Corner Cafe');
+    // The business logo (no separate receipt logo) keeps the name.
+    expect(receiptHtml({ ...withReceiptLogo, receiptLogo: false })).toContain('<h1>Corner Cafe</h1>');
+    // A hidden logo block brings the name back.
+    const hidden = layout.map((b) => (b.type === 'logo' ? { ...b, hidden: true } : b));
+    expect(receiptHtml({ ...withReceiptLogo, layout: hidden })).toContain('<h1>Corner Cafe</h1>');
+  });
 });

@@ -140,8 +140,11 @@ describe('receipts', () => {
     await owner.put('/tenant/logo', { data: (await square(100)).toString('base64') }).expect(200);
     expect(await rasterWidth()).toBe(100);
     await owner.get('/tenant/receipt-logo').expect(404);
+    expect((await owner.get(`/sales/${sale.id}/receipt`).expect(200)).body.receiptLogo).toBe(false);
     await owner.put('/tenant/receipt-logo', { data: (await square(50)).toString('base64') }).expect(200);
     expect(await rasterWidth()).toBe(50);
+    // The receipt logo stands in for the business name.
+    expect((await owner.get(`/sales/${sale.id}/receipt`).expect(200)).body.receiptLogo).toBe(true);
     const current = (await owner.get('/tenant').expect(200)).body;
     expect(current.receiptLogoUpdatedAt).not.toBeNull();
     expect(current.logoUpdatedAt).not.toBeNull();

@@ -269,7 +269,11 @@ emailed receipts always match. It shows:
   printers), otherwise the business logo. Both are PNG, JPEG or WebP up to
   1 MB, checked by their bytes, stored privately and served only to members
   (`GET/PUT/DELETE /tenant/logo` and `/tenant/receipt-logo`, changes need
-  `tenant.manage`). The business logo also shows top left in the hub;
+  `tenant.manage`). The business logo also shows top left in the hub.
+  The receipt logo stands in for the business name: wherever it prints
+  (HTML, email, thermal printers) the name block is left off, while plain
+  text without a picture keeps the name. With only the business logo, the
+  name prints as usual;
 - the receipt number, the time in the store's time zone, and the cashier's
   first name;
 - the lines after discounts, which add up to the subtotal, then tax and total;

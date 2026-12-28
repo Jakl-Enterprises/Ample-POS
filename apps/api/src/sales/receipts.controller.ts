@@ -98,6 +98,8 @@ export class ReceiptsController {
       saleId: sale.id,
       business: { name: tenant!.name, phone: layoutText(layout, 'phone'), website: layoutText(layout, 'website'), footer: layoutText(layout, 'message') },
       logo,
+      // The receipt logo replaces the business name on the receipt; the business logo doesn't.
+      receiptLogo: chosen?.kind === 'receipt' && logo !== null,
       layout,
       location: { name: location!.name, address: location!.address, timezone: location!.timezone },
       receiptNumber: sale.receiptNumber,
