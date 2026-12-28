@@ -53,7 +53,9 @@ export class AuthService {
   }
 
   async authenticate(token: string): Promise<AuthUser> {
-    if (this.config.AUTH_MODE === 'password') return this.fromSession(token);
+    // Session tokens ("<id>.<secret>") come from built-in accounts and from PIN sign-in,
+    // which works whatever the sign-in mode; anything else is a JWT outside password mode.
+    if (this.config.AUTH_MODE === 'password' || splitToken(token)) return this.fromSession(token);
     const identity = await this.verifyJwt(token);
     const [row] = await this.db.pool.execute<{ id: string; disabled: boolean }>(
       sql`with u as (select app_upsert_user(${identity.subject}, ${identity.email}, ${identity.name}) as id) select id, app_user_disabled(id) as disabled from u`,
@@ -65,8 +67,10 @@ export class AuthService {
   private async fromSession(token: string): Promise<AuthUser> {
     const parts = splitToken(token);
     if (parts) {
-      const [row] = await this.db.pool.execute<{ user_id: string | null }>(sql`select app_session_user(${parts.id}::uuid, ${sha256(parts.secret)}) as user_id`);
-      if (row?.user_id) return { userId: row.user_id, subject: `local|${row.user_id}`, sessionId: parts.id };
+      const [row] = await this.db.pool.execute<{ user_id: string; tenant_id: string | null }>(
+        sql`select * from app_session_scope(${parts.id}::uuid, ${sha256(parts.secret)})`,
+      );
+      if (row?.user_id) return { userId: row.user_id, subject: `local|${row.user_id}`, sessionId: parts.id, sessionTenantId: row.tenant_id };
     }
     throw new UnauthorizedException('Your session has ended. Sign in again.');
   }

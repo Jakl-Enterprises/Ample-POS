@@ -19,7 +19,8 @@ import { and, desc, eq, gt, isNull, lt, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { LIVE_STATUSES } from '../billing/provider';
 import { standing, type Standing } from '../billing/standing';
-import { NoTenant } from '../core/decorators';
+import { NoTenant, PinSessionOk } from '../core/decorators';
+import { currentContext } from '../core/request-context';
 import { PlatformDb } from '../core/platform-db';
 import { ZodPipe } from '../core/zod';
 import { PlatformAccess, type PlatformAdmin } from './platform-access';
@@ -129,8 +130,11 @@ export class PlatformAdminController {
   ) {}
 
   /** Whether the signed-in person can use the dashboard, and if not, why. */
+  @PinSessionOk()
   @Get('access')
   async whoami() {
+    // A PIN sign-in never opens the dashboard, whoever it belongs to.
+    if (currentContext().user?.sessionTenantId) return { admin: false, code: 'pin_session', message: 'Sign in with email and password to use the dashboard' };
     const result = await this.access.check();
     return result.ok ? { admin: true, email: result.admin.email } : { admin: false, code: result.code, message: result.message };
   }

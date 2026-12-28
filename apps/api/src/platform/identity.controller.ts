@@ -7,7 +7,7 @@ import { AuthService } from '../core/auth.service';
 import { EmailVerification } from '../core/email-verification';
 import { TwoFactor } from '../core/two-factor';
 import { Db } from '../core/database';
-import { NoTenant, Public } from '../core/decorators';
+import { NoTenant, PinSessionOk, Public } from '../core/decorators';
 import { currentContext, currentUserId } from '../core/request-context';
 import { ZodPipe } from '../core/zod';
 
@@ -51,6 +51,7 @@ export class IdentityController {
   }
 
   @NoTenant()
+  @PinSessionOk()
   @Get('me')
   async me() {
     const { tx } = currentContext();
@@ -62,10 +63,14 @@ export class IdentityController {
     const tenants = await tx.execute<{ tenant_id: string; name: string; slug: string; role_key: string; role_name: string }>(
       sql`select * from app_my_tenants()`,
     );
+    // A PIN sign-in sees only the business it belongs to.
+    const scope = currentContext().user?.sessionTenantId;
+    const visible = scope ? tenants.filter((t) => t.tenant_id === scope) : tenants;
     return {
       user: profile,
+      signedInWithPin: Boolean(scope),
       account: { ...(await this.verification.status(userId)), twoFactor: await this.twoFactorSummary(userId) },
-      tenants: tenants.map((t) => ({ id: t.tenant_id, name: t.name, slug: t.slug, role: { key: t.role_key, name: t.role_name } })),
+      tenants: visible.map((t) => ({ id: t.tenant_id, name: t.name, slug: t.slug, role: { key: t.role_key, name: t.role_name } })),
     };
   }
 

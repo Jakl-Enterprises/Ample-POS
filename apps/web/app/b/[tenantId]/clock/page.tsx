@@ -1,8 +1,11 @@
 import { randomUUID } from 'node:crypto';
+import { cookies } from 'next/headers';
 import { ActionForm } from '@/components/action-form';
 import { api } from '@/lib/api';
 import { formatDay, formatMinutes, formatTime, localDate } from '@/lib/time';
 import type { Location } from '@/lib/types';
+import { PIN_PAGE_COOKIE } from '@/lib/pin';
+import { pinDone } from '../../../pin/actions';
 import { clockPunch } from '../workforce-actions';
 
 interface Me {
@@ -16,17 +19,28 @@ const LABEL = { in: 'Clock in', out: 'Clock out', break_start: 'Start break', br
 const PAST = { in: 'Clocked in', out: 'Clocked out', break_start: 'Break started', break_end: 'Break ended' } as Record<string, string>;
 const STATE = { off: 'You’re clocked out', working: 'You’re on the clock', on_break: 'You’re on a break' };
 
-export default async function ClockPage({ params }: { params: Promise<{ tenantId: string }> }) {
+export default async function ClockPage({ params, searchParams }: { params: Promise<{ tenantId: string }>; searchParams: Promise<{ location?: string }> }) {
   const { tenantId } = await params;
+  const { location } = await searchParams;
   const [me, locations] = await Promise.all([api<Me>('/timeclock/me', { tenantId }), api<Location[]>('/locations', { tenantId })]);
-  const lastLocation = me.punches[0]?.locationId ?? locations[0]?.id;
+  // Came from a location's staff sign-in page: clock in there by default.
+  const fromPinPage = Boolean((await cookies()).get(PIN_PAGE_COOKIE));
+  const here = locations.find((l) => l.id === location)?.id;
+  const lastLocation = here ?? me.punches[0]?.locationId ?? locations[0]?.id;
   const where = new Map(locations.map((l) => [l.id, l]));
   // Times show in the store's own time zone, not the server's.
   const tz = (locationId?: string) => (locationId && where.get(locationId)?.timezone) || 'UTC';
 
   return (
     <div className="max-w-xl space-y-6">
-      <h1 className="text-2xl font-semibold">Clock in / out</h1>
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold">Clock in / out</h1>
+        {fromPinPage && (
+          <form action={pinDone}>
+            <button className="btn-secondary">Done, sign out</button>
+          </form>
+        )}
+      </div>
       <section className="card space-y-4">
         <div>
           <p className="text-xl font-semibold">{STATE[me.state]}</p>

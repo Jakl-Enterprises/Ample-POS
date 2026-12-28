@@ -47,10 +47,14 @@ export class MembersController {
         createdAt: schema.memberships.createdAt,
         user: { id: schema.users.id, email: schema.users.email, displayName: schema.users.displayName },
         role: { id: schema.roles.id, key: schema.roles.key, name: schema.roles.name },
+        /** Added by hand: signs in with a PIN rather than email and password. */
+        signsInWithPin: sql<boolean>`${schema.memberPins.userId} is not null`,
+        pinLocked: sql<boolean>`coalesce(${schema.memberPins.lockedUntil} > now(), false)`,
       })
       .from(schema.memberships)
       .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
       .innerJoin(schema.roles, eq(schema.roles.id, schema.memberships.roleId))
+      .leftJoin(schema.memberPins, eq(schema.memberPins.userId, schema.memberships.userId))
       .orderBy(asc(schema.memberships.createdAt));
   }
 
@@ -59,11 +63,11 @@ export class MembersController {
   async update(@Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(updateBody)) body: z.infer<typeof updateBody>) {
     const tx = this.db.tx;
     const [member] = await tx
-      .select({ id: schema.memberships.id, roleKey: schema.roles.key, permissions: schema.roles.permissions })
+      .select({ id: schema.memberships.id, userId: schema.memberships.userId, roleKey: schema.roles.key, permissions: schema.roles.permissions })
       .from(schema.memberships)
       .innerJoin(schema.roles, eq(schema.roles.id, schema.memberships.roleId))
       .where(eq(schema.memberships.id, id))
-      .for('update');
+      .for('update', { of: schema.memberships });
     if (!member) throw new NotFoundException('Member not found');
     // You can only manage people whose access you already hold.
     assertCanDelegate(member.permissions);
@@ -74,6 +78,10 @@ export class MembersController {
       if (!role) throw new NotFoundException('Role not found');
       assertCanDelegate(role.permissions);
       newRoleKey = role.key;
+      if (role.key === 'owner') {
+        const [pin] = await tx.select({ userId: schema.memberPins.userId }).from(schema.memberPins).where(eq(schema.memberPins.userId, member.userId));
+        if (pin) throw new ConflictException('People who sign in with a PIN can’t be owners. Invite an owner by email instead.');
+      }
     }
 
     const losesOwner = member.roleKey === 'owner' && (newRoleKey !== 'owner' || body.status === 'suspended');
@@ -87,6 +95,8 @@ export class MembersController {
     }
 
     const [updated] = await tx.update(schema.memberships).set(body).where(eq(schema.memberships.id, id)).returning();
+    // Taking someone off the team ends their PIN sign-ins straight away.
+    if (body.status === 'suspended') await tx.execute(sql`select app_end_tenant_sessions(${member.userId}::uuid)`);
     await this.events.record('member.updated', { type: 'membership', id }, body);
     return updated;
   }
