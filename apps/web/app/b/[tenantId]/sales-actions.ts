@@ -50,6 +50,25 @@ export async function findProducts(tenantId: string, query: string): Promise<Res
   });
 }
 
+export interface QuickKeyItem {
+  id: string;
+  name: string;
+  variants: { id: string; name: string; sku: string | null; priceMinor: number }[];
+}
+
+export interface QuickKeys {
+  categories: { name: string; count: number }[];
+  favourites: number;
+  items: QuickKeyItem[];
+  /** The tab holds more products than the grid shows. */
+  more: boolean;
+}
+
+/** The register's tap grid: Favourites, or one category's products. */
+export async function quickKeys(tenantId: string, category?: string): Promise<Result<QuickKeys>> {
+  return call(() => api<QuickKeys>(`/catalog/quick-keys${category ? `?category=${encodeURIComponent(category)}` : ''}`, { tenantId }));
+}
+
 export async function createSale(
   tenantId: string,
   input: {

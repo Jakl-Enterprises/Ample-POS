@@ -111,6 +111,11 @@ suppliers.
 - **Registers.** A cashier opens a register with a starting float (from the web
   hub, or on a paired register device). Closing it compares the cash counted
   with the float plus cash sales minus cash refunds and records the over/short.
+- **Quick keys.** Under the search box, the web register shows tappable product
+  buttons: a *Favourites* tab (tick *Show on the register's Favourites tab* on a
+  product) and one tab per category. A product with several variants opens its
+  options; one with a single variant goes straight into the cart. Up to 200
+  products a tab; archived products and variants are left out.
 - **Sales.** The server prices every sale from the catalog. Prices are entered
   before tax; each location has a sales tax rate, and tax is rounded per line.
   Line discounts need `pos.discount`. A sale completes once its payments cover

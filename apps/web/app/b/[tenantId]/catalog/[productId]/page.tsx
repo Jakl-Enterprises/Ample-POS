@@ -33,6 +33,9 @@ export default async function ProductPage({ params }: { params: Promise<{ tenant
             <option value="archived">Archived</option>
           </select>
           <textarea name="description" defaultValue={product.description ?? ''} placeholder="Description" rows={2} className="input sm:col-span-3" />
+          <label className="flex items-center gap-2 text-sm sm:col-span-3">
+            <input type="checkbox" name="quickKey" defaultChecked={product.quickKey} /> Show on the register’s Favourites tab
+          </label>
           <button className="btn sm:justify-self-start">Save product</button>
         </ActionForm>
       ) : (

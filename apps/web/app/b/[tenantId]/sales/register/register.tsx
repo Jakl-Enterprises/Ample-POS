@@ -24,6 +24,7 @@ import {
   type CustomerPricing,
 } from '../../sales-actions';
 import { CustomerPicker } from '../customer-picker';
+import { QuickKeysPanel } from './quick-keys';
 
 interface CartLine extends CatalogHit {
   quantity: number;
@@ -484,6 +485,7 @@ export function Register({ tenantId, sessionId, currency, taxRateBps, canDiscoun
             ))}
           </ul>
         )}
+        <QuickKeysPanel tenantId={tenantId} money={money} onAdd={add} />
         <div className="card overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="text-left text-stone-500">
