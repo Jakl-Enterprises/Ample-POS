@@ -138,7 +138,9 @@ suppliers.
   register in the business shows the same buttons, and changes are in the audit
   log. A product with several variants opens its options; one with a single
   variant goes straight into the cart. Up to 200 buttons; archived products and
-  variants are left out.
+  variants are left out. The tablet register shows the same buttons above the
+  cart; it downloads them with the products (and *More → Update products*), so
+  they work offline too. Buttons are changed on the web register.
 - **Returns at the register** (needs `pos.refund`; Owner and Manager have it).
   Scan the barcode on the receipt into the search box (or press *Return* and
   type the receipt number) to bring up the sale and what can still come back

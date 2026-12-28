@@ -1,7 +1,7 @@
-import { Cart, CatalogIndex, Checkout, type Customer, type RegisterSession, type TerminalConfig } from '@pos/sync';
+import { Cart, CatalogIndex, Checkout, registerButtons, type Customer, type RegisterButton, type RegisterButtonRef, type RegisterSession, type TerminalConfig } from '@pos/sync';
 import { randomUUID } from 'expo-crypto';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { loadCatalog, refreshCatalog } from './catalog-cache';
+import { loadCatalog, loadRegisterButtons, refreshCatalog } from './catalog-cache';
 import { useSession } from './session';
 
 interface RegisterValue {
@@ -9,6 +9,8 @@ interface RegisterValue {
   newId(): string;
   catalog: CatalogIndex;
   catalogSyncedAt: string | null;
+  /** The product buttons the business chose (set up on the web register), in its order. */
+  buttons: RegisterButton[];
   refreshCatalog(): Promise<void>;
   /** undefined while loading; null when no register is open on this device. */
   register: RegisterSession | null | undefined;
@@ -42,6 +44,8 @@ export function RegisterProvider({ children }: { children: ReactNode }) {
   const checkout = useMemo(() => new Checkout(api, randomUUID), [api]);
   const [catalog, setCatalog] = useState(() => new CatalogIndex([]));
   const [catalogSyncedAt, setCatalogSyncedAt] = useState<string | null>(null);
+  const [buttonRefs, setButtonRefs] = useState<RegisterButtonRef[]>([]);
+  const buttons = useMemo(() => registerButtons(buttonRefs, catalog), [buttonRefs, catalog]);
   const [register, setRegister] = useState<RegisterSession | null | undefined>(undefined);
   const [terminal, setTerminal] = useState<TerminalConfig | null>(null);
   const [cart, setCart] = useState(Cart.empty);
@@ -71,12 +75,14 @@ export function RegisterProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     const index = await refreshCatalog(api);
     setCatalog(index);
+    setButtonRefs(await loadRegisterButtons());
     setCatalogSyncedAt(new Date().toISOString());
   }, [api]);
 
   useEffect(() => {
     void reloadRegister();
     // Show the saved catalog at once, then fetch the latest prices.
+    void loadRegisterButtons().then(setButtonRefs);
     void loadCatalog().then(({ index, syncedAt }) => {
       setCatalog(index);
       setCatalogSyncedAt(syncedAt);
@@ -90,6 +96,7 @@ export function RegisterProvider({ children }: { children: ReactNode }) {
       newId: randomUUID,
       catalog,
       catalogSyncedAt,
+      buttons,
       refreshCatalog: refresh,
       register,
       reloadRegister,
@@ -110,7 +117,7 @@ export function RegisterProvider({ children }: { children: ReactNode }) {
       setCustomer,
       error,
     }),
-    [checkout, catalog, catalogSyncedAt, refresh, register, reloadRegister, terminal, cart, saleId, customersOn, giftCardsOn, canRefund, customer, error],
+    [checkout, catalog, catalogSyncedAt, buttons, refresh, register, reloadRegister, terminal, cart, saleId, customersOn, giftCardsOn, canRefund, customer, error],
   );
   return <RegisterContext.Provider value={value}>{children}</RegisterContext.Provider>;
 }
