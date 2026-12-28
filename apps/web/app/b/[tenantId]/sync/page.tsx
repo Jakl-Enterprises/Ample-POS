@@ -3,6 +3,7 @@ import { api, ApiError } from '@/lib/api';
 import { formatDateTime, homeTimeZone } from '@/lib/time';
 import type { Location } from '@/lib/types';
 import { connectShopify, disconnectShopify, linkLocation, resolveIssue, runSync, saveOrderLocation, startShopifyConnect } from '../sync-actions';
+import { WooPanel, type WooStatus } from './woo-panel';
 
 interface Status {
   connected: boolean;
@@ -44,11 +45,54 @@ export default async function SyncPage({
 }) {
   const { tenantId } = await params;
   const { connected, error } = await searchParams;
-  const [status, locations] = await Promise.all([api<Status>('/integrations/shopify', { tenantId }), api<Location[]>('/locations', { tenantId })]);
+  const [status, woo, locations] = await Promise.all([
+    api<Status>('/integrations/shopify', { tenantId }),
+    api<WooStatus>('/integrations/woocommerce', { tenantId }),
+    api<Location[]>('/locations', { tenantId }),
+  ]);
   // Store connections belong to the whole business, so times use its home zone.
   const tz = homeTimeZone(locations);
-  const when = (iso?: string | null) => (iso ? formatDateTime(iso, tz, true) : 'never');
+  // A connected store comes first; the other is offered below it.
+  const shopify = <ShopifyPanel tenantId={tenantId} status={status} locations={locations} tz={tz} connected={connected} error={error} />;
+  const wooPanel = <WooPanel tenantId={tenantId} status={woo} locations={locations} tz={tz} />;
 
+  return (
+    <div className="max-w-4xl space-y-8">
+      <div className="space-y-1">
+        <h1 className="text-2xl font-semibold">Website sync</h1>
+        <p className="text-sm text-stone-600">Keep products and stock in step with a Shopify or WooCommerce store. You can connect one of each.</p>
+      </div>
+      {woo.connected && !status.connected ? (
+        <>
+          {wooPanel}
+          {shopify}
+        </>
+      ) : (
+        <>
+          {shopify}
+          {wooPanel}
+        </>
+      )}
+    </div>
+  );
+}
+
+async function ShopifyPanel({
+  tenantId,
+  status,
+  locations,
+  tz,
+  connected,
+  error,
+}: {
+  tenantId: string;
+  status: Status;
+  locations: Location[];
+  tz: string;
+  connected?: string;
+  error?: string;
+}) {
+  const when = (iso?: string | null) => (iso ? formatDateTime(iso, tz, true) : 'never');
   if (!status.connected) return <Connect tenantId={tenantId} oauthEnabled={Boolean(status.oauthEnabled)} error={error} />;
 
   let remote: ShopifyLocation[] = [];
@@ -67,8 +111,8 @@ export default async function SyncPage({
   );
 
   return (
-    <div className="max-w-4xl space-y-6">
-      <h1 className="text-2xl font-semibold">Website sync</h1>
+    <div className="space-y-6">
+      <h2 className="text-lg font-semibold">Shopify</h2>
       {connected && (
         <p className="card border-teal-200 bg-teal-50 text-sm">
           Store connected. Next: import products, link locations, then turn on live updates.
@@ -106,7 +150,7 @@ export default async function SyncPage({
       </section>
 
       <section className="card space-y-3">
-        <h2 className="font-medium">Locations</h2>
+        <h3 className="font-medium">Locations</h3>
         <p className="text-sm text-stone-600">
           Link each Shopify location to the Ample POS location whose stock it should show. The first time an item is linked we start from Shopify’s
           count; after that, counts from Ample POS are sent to Shopify.
@@ -150,7 +194,7 @@ export default async function SyncPage({
       </section>
 
       <section className="space-y-2">
-        <h2 className="font-medium">Needs attention</h2>
+        <h3 className="font-medium">Needs attention</h3>
         <ul className="card divide-y divide-stone-100 text-sm">
           {issues.map((i) => (
             <li key={i.id} className="flex items-start justify-between gap-3 py-2">
@@ -205,13 +249,13 @@ function Connect({ tenantId, oauthEnabled, error }: { tenantId: string; oauthEna
   );
 
   return (
-    <div className="max-w-2xl space-y-6">
-      <h1 className="text-2xl font-semibold">Website sync</h1>
+    <div className="max-w-2xl space-y-4">
+      <h2 className="text-lg font-semibold">Shopify</h2>
       {error && <p className="card border-red-200 bg-red-50 text-sm text-red-800">{error}</p>}
       {oauthEnabled ? (
         <>
           <ActionForm action={startShopifyConnect.bind(null, tenantId)} className="card space-y-3">
-            <h2 className="font-medium">Connect your Shopify store</h2>
+            <h3 className="font-medium">Connect your Shopify store</h3>
             <p className="text-sm text-stone-600">
               You’ll be sent to Shopify to approve access to products, orders, locations and inventory, then brought back here.
             </p>
@@ -228,7 +272,7 @@ function Connect({ tenantId, oauthEnabled, error }: { tenantId: string; oauthEna
         </>
       ) : (
         <section className="card space-y-3">
-          <h2 className="font-medium">Connect your Shopify store</h2>
+          <h3 className="font-medium">Connect your Shopify store</h3>
           <p className="text-sm text-amber-800">
             “Connect with Shopify” isn’t set up on this server yet (it needs SHOPIFY_CLIENT_ID and SHOPIFY_CLIENT_SECRET from Ample POS’s Shopify app).
           </p>

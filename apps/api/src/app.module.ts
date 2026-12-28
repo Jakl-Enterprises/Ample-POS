@@ -31,6 +31,10 @@ import { SHOPIFY_FETCH } from './integrations/shopify/client';
 import { ShopifyController, ShopifyWebhookController } from './integrations/shopify/shopify.controller';
 import { ShopifyJobs } from './integrations/shopify/shopify.jobs';
 import { ShopifySyncService } from './integrations/shopify/shopify-sync.service';
+import { safeWooFetch, WOO_FETCH } from './integrations/woocommerce/safe-fetch';
+import { WooController, WooWebhookController } from './integrations/woocommerce/woo.controller';
+import { WooJobs } from './integrations/woocommerce/woo.jobs';
+import { WooSyncService } from './integrations/woocommerce/woo-sync.service';
 import { CARD_PROVIDER } from './payments/provider';
 import { CardProviders } from './payments/card-providers';
 import { HELCIM_FETCH } from './payments/helcim.provider';
@@ -132,6 +136,8 @@ export class AppModule {
         WebhooksController,
         ShopifyController,
         ShopifyWebhookController,
+        WooController,
+        WooWebhookController,
         TimeClockController,
         ScheduleController,
         TaskItemsController,
@@ -174,6 +180,9 @@ export class AppModule {
         OutboxWorker,
         ShopifySyncService,
         ShopifyJobs,
+        WooSyncService,
+        WooJobs,
+        { provide: WOO_FETCH, useFactory: () => safeWooFetch(config.WEBHOOK_ALLOW_PRIVATE === 'true') },
         BillingService,
         BillingJobs,
         { provide: SECRET_BOX, useFactory: () => (config.SECRETS_KEY ? new SecretBox(config.SECRETS_KEY) : null) },

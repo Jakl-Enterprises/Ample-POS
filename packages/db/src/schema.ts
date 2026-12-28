@@ -450,7 +450,7 @@ export const refundPayments = pgTable(
 export const integrationConnections = pgTable('integration_connections', {
   id: uuid('id').primaryKey().defaultRandom(),
   tenantId: uuid('tenant_id').notNull(),
-  provider: text('provider', { enum: ['shopify'] }).notNull(),
+  provider: text('provider', { enum: ['shopify', 'woocommerce'] }).notNull(),
   status: text('status', { enum: ['active', 'error', 'disconnected'] })
     .notNull()
     .default('active'),
@@ -473,7 +473,7 @@ export const externalMappings = pgTable(
     kind: text('kind', { enum: ['product', 'variant', 'location'] }).notNull(),
     externalId: text('external_id').notNull(),
     internalId: uuid('internal_id').notNull(),
-    data: jsonb('data').$type<{ inventoryItemId?: string }>().notNull().default({}),
+    data: jsonb('data').$type<{ inventoryItemId?: string; parentId?: string }>().notNull().default({}),
     updatedAt: updatedAt(),
   },
   (t) => [primaryKey({ columns: [t.connectionId, t.kind, t.externalId] })],
