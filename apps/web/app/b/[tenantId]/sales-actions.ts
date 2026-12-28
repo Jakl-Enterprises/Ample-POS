@@ -56,7 +56,8 @@ export async function createSale(
     id: string;
     registerSessionId: string;
     lines: (
-      | { variantId: string; quantity: number; discountMinor: number }
+      | { variantId: string; quantity: number; discountMinor: number; unitPriceMinor?: number }
+      | { custom: { description: string; unitPriceMinor: number; quantity: number; discountMinor: number } }
       | { giftCard: { code?: string; amountMinor: number } }
       | { accountPayment: { amountMinor: number } }
     )[];

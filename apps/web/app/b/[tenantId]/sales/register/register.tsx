@@ -26,8 +26,14 @@ import {
 import { CustomerPicker } from '../customer-picker';
 
 interface CartLine extends CatalogHit {
+  /** The variant id, or a made-up key for a custom item. */
+  key: string;
   quantity: number;
   discountMinor: number;
+  /** Not in the catalog: label and priceMinor are what the cashier typed. */
+  custom?: boolean;
+  /** A price the cashier typed for a catalog item, in place of the catalog or level price. */
+  override?: number;
 }
 
 interface Props {
@@ -36,6 +42,8 @@ interface Props {
   currency: string;
   taxRateBps: number;
   canDiscount: boolean;
+  /** May ring up custom items and change prices (pos.price_override). */
+  canOverride: boolean;
   /** True when payments go to the simulated processor, so the screen offers approve/decline. */
   simulatedReader: boolean;
   /** The Customers tool is on and this cashier may use it. */
@@ -54,7 +62,7 @@ interface GiftCardLine {
 /** How often to ask the processor about a card payment while waiting on the reader. */
 const CARD_POLL_MS = 2000;
 
-export function Register({ tenantId, sessionId, currency, taxRateBps, canDiscount, simulatedReader, customers, giftCards }: Props) {
+export function Register({ tenantId, sessionId, currency, taxRateBps, canDiscount, canOverride, simulatedReader, customers, giftCards }: Props) {
   const money = (minor: number) => formatMoney(minor, currency);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [query, setQuery] = useState('');
@@ -92,10 +100,11 @@ export function Register({ tenantId, sessionId, currency, taxRateBps, canDiscoun
   const priced = useMemo(
     () =>
       cart.map((l) => {
-        const unit = pricing?.prices[l.variantId] ?? l.priceMinor;
+        const level = l.custom || l.override !== undefined ? undefined : pricing?.prices[l.variantId];
+        const unit = l.override ?? level ?? l.priceMinor;
         const gross = unit * l.quantity;
         const customerDiscount = estimateCustomerDiscount(gross - Math.min(l.discountMinor, gross), pricing?.discountBps ?? null);
-        return { ...l, unit, gross, onLevel: pricing?.prices[l.variantId] !== undefined, customerDiscount };
+        return { ...l, unit, gross, onLevel: level !== undefined, customerDiscount };
       }),
     [cart, pricing],
   );
@@ -115,6 +124,7 @@ export function Register({ tenantId, sessionId, currency, taxRateBps, canDiscoun
 
   // The customer's prices for what's in the cart.
   const cartKey = cart
+    .filter((l) => !l.custom)
     .map((l) => l.variantId)
     .sort()
     .join(',');
@@ -142,8 +152,8 @@ export function Register({ tenantId, sessionId, currency, taxRateBps, canDiscoun
 
   const add = (hit: CatalogHit) => {
     setCart((c) => {
-      const existing = c.find((l) => l.variantId === hit.variantId);
-      return existing ? c.map((l) => (l === existing ? { ...l, quantity: l.quantity + 1 } : l)) : [...c, { ...hit, quantity: 1, discountMinor: 0 }];
+      const existing = c.find((l) => l.key === hit.variantId);
+      return existing ? c.map((l) => (l === existing ? { ...l, quantity: l.quantity + 1 } : l)) : [...c, { ...hit, key: hit.variantId, quantity: 1, discountMinor: 0 }];
     });
     setHits([]);
     setQuery('');
@@ -163,8 +173,41 @@ export function Register({ tenantId, sessionId, currency, taxRateBps, canDiscoun
     );
   };
 
-  const update = (variantId: string, patch: Partial<CartLine>) =>
-    setCart((c) => c.map((l) => (l.variantId === variantId ? { ...l, ...patch } : l)).filter((l) => l.quantity > 0));
+  const update = (key: string, patch: Partial<CartLine>) =>
+    setCart((c) => c.map((l) => (l.key === key ? { ...l, ...patch } : l)).filter((l) => l.quantity > 0));
+
+  // Custom item form, and the line whose price is being changed.
+  const [customForm, setCustomForm] = useState<{ description: string; price: string; quantity: string } | null>(null);
+  const [priceEdit, setPriceEdit] = useState<{ key: string; value: string } | null>(null);
+
+  const addCustom = (e: FormEvent) => {
+    e.preventDefault();
+    if (!customForm) return;
+    const description = customForm.description.trim();
+    const price = parseMoney(customForm.price);
+    const quantity = Number(customForm.quantity || '1');
+    if (!description) return setError('Describe the custom item');
+    if (price === null) return setError('Enter the custom item’s price, like 12.50');
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10_000) return setError('Quantity must be a whole number from 1');
+    setError('');
+    setCart((c) => [
+      ...c,
+      { key: `custom:${crypto.randomUUID()}`, variantId: '', label: description.slice(0, 120), sku: null, priceMinor: price, quantity, discountMinor: 0, custom: true },
+    ]);
+    setCustomForm(null);
+    searchRef.current?.focus();
+  };
+
+  const savePrice = (l: CartLine) => {
+    if (!priceEdit) return;
+    const v = parseMoney(priceEdit.value);
+    if (v === null) return setError(`Enter a price for ${l.label}, like 12.50`);
+    setError('');
+    if (l.custom) update(l.key, { priceMinor: v, discountMinor: 0 });
+    // Typing the catalog price back puts the line back on normal pricing.
+    else update(l.key, { override: v === l.priceMinor ? undefined : v, discountMinor: 0 });
+    setPriceEdit(null);
+  };
 
   const charge = () =>
     run(
@@ -173,7 +216,11 @@ export function Register({ tenantId, sessionId, currency, taxRateBps, canDiscoun
           id: crypto.randomUUID(),
           registerSessionId: sessionId,
           lines: [
-            ...cart.map((l) => ({ variantId: l.variantId, quantity: l.quantity, discountMinor: l.discountMinor })),
+            ...cart.map((l) =>
+              l.custom
+                ? { custom: { description: l.label, unitPriceMinor: l.priceMinor, quantity: l.quantity, discountMinor: l.discountMinor } }
+                : { variantId: l.variantId, quantity: l.quantity, discountMinor: l.discountMinor, ...(l.override !== undefined ? { unitPriceMinor: l.override } : {}) },
+            ),
             ...cards.map((c) => ({ giftCard: { code: c.code.trim() || undefined, amountMinor: c.amountMinor } })),
             ...(accountPay ? [{ accountPayment: { amountMinor: accountPay } }] : []),
           ],
@@ -468,7 +515,46 @@ export function Register({ tenantId, sessionId, currency, taxRateBps, canDiscoun
           <button className="btn-secondary" disabled={pending}>
             Find
           </button>
+          {canOverride && (
+            <button type="button" className="btn-secondary whitespace-nowrap" onClick={() => setCustomForm(customForm ? null : { description: '', price: '', quantity: '1' })}>
+              Custom item
+            </button>
+          )}
         </form>
+        {customForm && (
+          <form onSubmit={addCustom} className="card grid gap-2 sm:grid-cols-[1fr_8rem_5rem_auto]" aria-label="Custom item">
+            <input
+              className="input"
+              value={customForm.description}
+              onChange={(e) => setCustomForm({ ...customForm, description: e.target.value })}
+              maxLength={120}
+              placeholder="What is it? e.g. Alterations"
+              aria-label="Custom item description"
+              autoFocus
+            />
+            <input
+              className="input"
+              inputMode="decimal"
+              value={customForm.price}
+              onChange={(e) => setCustomForm({ ...customForm, price: e.target.value })}
+              placeholder="Price"
+              aria-label="Custom item price"
+            />
+            <input
+              className="input"
+              inputMode="numeric"
+              value={customForm.quantity}
+              onChange={(e) => setCustomForm({ ...customForm, quantity: e.target.value })}
+              aria-label="Custom item quantity"
+            />
+            <div className="flex items-center gap-2">
+              <button className="btn">Add</button>
+              <button type="button" className="text-sm text-stone-500 hover:underline" onClick={() => setCustomForm(null)}>
+                Cancel
+              </button>
+            </div>
+          </form>
+        )}
         {error && <p className="text-sm text-red-700">{error}</p>}
         {hits.length > 0 && (
           <ul className="card divide-y divide-stone-100 p-0">
@@ -496,27 +582,63 @@ export function Register({ tenantId, sessionId, currency, taxRateBps, canDiscoun
             </thead>
             <tbody>
               {priced.map((l) => (
-                <tr key={l.variantId} className="border-t border-stone-100">
+                <tr key={l.key} className="border-t border-stone-100">
                   <td className="py-2">
                     {l.label}
-                    <div className="text-xs text-stone-500">
-                      {l.onLevel ? (
-                        <>
-                          {money(l.unit)} each <span className="text-brand">{pricing?.levelName}</span>{' '}
-                          <span className="line-through">{money(l.priceMinor)}</span>
-                        </>
-                      ) : (
-                        `${money(l.priceMinor)} each`
-                      )}
-                    </div>
+                    {priceEdit?.key === l.key ? (
+                      <form
+                        className="mt-1 flex items-center gap-1"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          savePrice(l);
+                        }}
+                      >
+                        <input
+                          className="input w-24 py-1 text-sm"
+                          inputMode="decimal"
+                          value={priceEdit.value}
+                          onChange={(e) => setPriceEdit({ key: l.key, value: e.target.value })}
+                          aria-label={`New price for ${l.label}`}
+                          autoFocus
+                        />
+                        <button className="btn-secondary px-2 py-1 text-sm">Set</button>
+                        <button type="button" className="text-xs text-stone-500 hover:underline" onClick={() => setPriceEdit(null)}>
+                          Cancel
+                        </button>
+                      </form>
+                    ) : (
+                      <div className="text-xs text-stone-500">
+                        {l.override !== undefined ? (
+                          <>
+                            {money(l.unit)} each <span className="text-amber-800">price changed</span>{' '}
+                            <span className="line-through">{money(l.priceMinor)}</span>
+                          </>
+                        ) : l.onLevel ? (
+                          <>
+                            {money(l.unit)} each <span className="text-brand">{pricing?.levelName}</span>{' '}
+                            <span className="line-through">{money(l.priceMinor)}</span>
+                          </>
+                        ) : (
+                          `${money(l.unit)} each${l.custom ? ' · custom item' : ''}`
+                        )}
+                        {canOverride && (
+                          <>
+                            {' · '}
+                            <button className="hover:underline" onClick={() => setPriceEdit({ key: l.key, value: (l.unit / 100).toFixed(2) })}>
+                              Change price
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    )}
                   </td>
                   <td>
                     <div className="flex items-center gap-1">
-                      <button className="btn-secondary px-2 py-1" onClick={() => update(l.variantId, { quantity: l.quantity - 1 })} aria-label="Remove one">
+                      <button className="btn-secondary px-2 py-1" onClick={() => update(l.key, { quantity: l.quantity - 1 })} aria-label="Remove one">
                         −
                       </button>
                       <span className="w-8 text-center tabular-nums">{l.quantity}</span>
-                      <button className="btn-secondary px-2 py-1" onClick={() => update(l.variantId, { quantity: l.quantity + 1 })} aria-label="Add one">
+                      <button className="btn-secondary px-2 py-1" onClick={() => update(l.key, { quantity: l.quantity + 1 })} aria-label="Add one">
                         +
                       </button>
                     </div>
@@ -535,7 +657,7 @@ export function Register({ tenantId, sessionId, currency, taxRateBps, canDiscoun
                             return;
                           }
                           setError('');
-                          update(l.variantId, { discountMinor: v });
+                          update(l.key, { discountMinor: v });
                         }}
                       />
                     </td>

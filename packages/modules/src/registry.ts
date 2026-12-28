@@ -86,6 +86,7 @@ export const MODULES: readonly ModuleDefinition[] = [
       { key: 'pos.sell', description: 'Ring up sales' },
       { key: 'pos.refund', description: 'Issue refunds' },
       { key: 'pos.discount', description: 'Apply manual discounts' },
+      { key: 'pos.price_override', description: 'Ring up custom items and change prices at the register' },
       { key: 'pos.register.manage', description: 'Open, close and reconcile registers' },
       { key: 'pos.receipts.manage', description: 'Change what receipts show' },
       { key: 'pos.history.read', description: 'View every past sale, including sales imported from another system' },

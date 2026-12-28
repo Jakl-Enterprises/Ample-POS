@@ -60,7 +60,7 @@ export class ReportsController {
       group by 1`);
     const top = await this.db.tx.execute<{ variant_id: string | null; description: string; quantity: string; revenue: string }>(sql`
       select variant_id, min(description) as description, sum(quantity) as quantity, sum(revenue) as revenue from (
-        select sl.variant_id, sl.variant_id::text as k, sl.description, sl.quantity, sl.total_minor as revenue
+        select sl.variant_id, coalesce(sl.variant_id::text, lower(sl.description)) as k, sl.description, sl.quantity, sl.total_minor as revenue
         from sale_lines sl join sales s on s.id = sl.sale_id join locations l on l.id = s.location_id
         where s.status = 'completed' and sl.kind = 'item' ${loc}
           and (s.completed_at at time zone l.timezone)::date between ${q.from}::date and ${q.to}::date

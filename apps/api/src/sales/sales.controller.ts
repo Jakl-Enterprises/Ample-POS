@@ -22,7 +22,17 @@ const saleBody = z.object({
   lines: z
     .array(
       z.union([
-        z.object({ variantId: uuid, quantity: z.number().int().min(1).max(10_000), discountMinor: minor.default(0) }),
+        // unitPriceMinor: a price the cashier typed instead of the catalog's (needs pos.price_override).
+  z.object({ variantId: uuid, quantity: z.number().int().min(1).max(10_000), discountMinor: minor.default(0), unitPriceMinor: z.number().int().min(0).max(100_000_000).optional() }),
+  // Something not in the catalog, at a price the cashier typed (needs pos.price_override).
+  z.object({
+    custom: z.object({
+      description: z.string().trim().min(1, 'Describe the item').max(120),
+      unitPriceMinor: z.number().int().min(0).max(100_000_000),
+      quantity: z.number().int().min(1).max(10_000),
+      discountMinor: minor.default(0),
+    }),
+  }),
         // Selling a gift card: a new or existing code (to reload), or none to make one up.
         z.object({ giftCard: z.object({ code: z.string().trim().max(64).optional(), amountMinor: z.number().int().min(1).max(1_000_000) }) }),
         // A payment on the sale's customer's charge account.

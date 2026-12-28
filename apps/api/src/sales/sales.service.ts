@@ -28,7 +28,8 @@ export interface SaleInput {
    * and a payment on the customer's charge account.
    */
   lines: (
-    | { variantId: string; quantity: number; discountMinor: number }
+    | { variantId: string; quantity: number; discountMinor: number; unitPriceMinor?: number }
+    | { custom: { description: string; unitPriceMinor: number; quantity: number; discountMinor: number } }
     | { giftCard: { code?: string; amountMinor: number } }
     | { accountPayment: { amountMinor: number } }
   )[];
@@ -277,11 +278,13 @@ export class SalesService {
     if (session.status !== 'open') throw new ConflictException('This register is closed');
     if (!this.canUseSession(session)) throw new ForbiddenException('This register belongs to another cashier or device');
     const itemInputs = input.lines.flatMap((line, position) => ('variantId' in line ? [{ line, position }] : []));
+    const customInputs = input.lines.flatMap((line, position) => ('custom' in line ? [{ custom: line.custom, position }] : []));
     const cardInputs = input.lines.flatMap((line, position) => ('giftCard' in line ? [{ card: line.giftCard, position }] : []));
     const accountInputs = input.lines.flatMap((line, position) =>
       'accountPayment' in line ? [{ amountMinor: line.accountPayment.amountMinor, position }] : [],
     );
-    if (itemInputs.some(({ line }) => line.discountMinor > 0) && !hasPermission(currentTenant().permissions, 'pos.discount')) {
+    const discounted = itemInputs.some(({ line }) => line.discountMinor > 0) || customInputs.some(({ custom }) => custom.discountMinor > 0);
+    if (discounted && !hasPermission(currentTenant().permissions, 'pos.discount')) {
       throw new ForbiddenException('Missing permission: pos.discount');
     }
 
@@ -321,6 +324,14 @@ export class SalesService {
     });
     if (unavailable.length) throw new BadRequestException('Some items are no longer for sale. Refresh the catalog and try again.');
 
+    // A typed price only counts as an override when it differs from the catalog price.
+    const overrideFor = (line: { variantId: string; unitPriceMinor?: number }) =>
+      line.unitPriceMinor !== undefined && line.unitPriceMinor !== byId.get(line.variantId)!.variant.priceMinor ? line.unitPriceMinor : undefined;
+    const overridden = itemInputs.filter(({ line }) => overrideFor(line) !== undefined);
+    if ((overridden.length || customInputs.length) && !hasPermission(currentTenant().permissions, 'pos.price_override')) {
+      throw new ForbiddenException('Missing permission: pos.price_override');
+    }
+
     const [location] = await this.db.tx
       .select({ taxRateBps: schema.locations.taxRateBps })
       .from(schema.locations)
@@ -333,14 +344,32 @@ export class SalesService {
     const priced = itemInputs.map(({ line, position }) => {
       const v = byId.get(line.variantId)!;
       try {
-        return { line, v, position, ...this.priceItem(v.variant, line.quantity, line.discountMinor, pricing, taxRateBps) };
+        const override = overrideFor(line);
+        return { line, v, position, override, ...this.priceItem(v.variant, line.quantity, line.discountMinor, pricing, taxRateBps, override) };
       } catch (err) {
         throw new BadRequestException(`${v.productName}: ${(err as Error).message}`);
+      }
+    });
+    // Custom items: the typed price, taxed like everything else; the customer's discount % still applies.
+    const pricedCustom = customInputs.map(({ custom, position }) => {
+      try {
+        const { unitPriceMinor, customerDiscountMinor, price } = this.priceItem(
+          { id: '', priceMinor: custom.unitPriceMinor },
+          custom.quantity,
+          custom.discountMinor,
+          pricing,
+          taxRateBps,
+          custom.unitPriceMinor,
+        );
+        return { custom, position, unitPriceMinor, customerDiscountMinor, price };
+      } catch (err) {
+        throw new BadRequestException(`${custom.description}: ${(err as Error).message}`);
       }
     });
     // Gift cards aren't taxed or discounted: the money is spent (and taxed) later.
     const totals = sumPrices([
       ...priced.map((p) => p.price),
+      ...pricedCustom.map((p) => p.price),
       ...cards.map((c) => ({ subtotalMinor: c.amountMinor, discountMinor: 0, taxMinor: 0, totalMinor: c.amountMinor })),
       ...accountInputs.map((a) => ({ subtotalMinor: a.amountMinor, discountMinor: 0, taxMinor: 0, totalMinor: a.amountMinor })),
     ]);
@@ -364,7 +393,7 @@ export class SalesService {
       createdBy: currentUserId(),
     });
     await this.db.tx.insert(schema.saleLines).values([
-      ...priced.map(({ line, v, position, price, unitPriceMinor, priceLevel, customerDiscountMinor }) => ({
+      ...priced.map(({ line, v, position, override, price, unitPriceMinor, priceLevel, customerDiscountMinor }) => ({
         tenantId: session.tenantId,
         saleId: input.id,
         position,
@@ -374,11 +403,27 @@ export class SalesService {
         quantity: line.quantity,
         unitPriceMinor,
         priceLevel,
+        originalPriceMinor: override === undefined ? null : v.variant.priceMinor,
         customerDiscountMinor,
         discountMinor: price.discountMinor,
         taxMinor: price.taxMinor,
         totalMinor: price.totalMinor,
         trackInventory: v.variant.trackInventory,
+      })),
+      ...pricedCustom.map(({ custom, position, unitPriceMinor, customerDiscountMinor, price }) => ({
+        tenantId: session.tenantId,
+        saleId: input.id,
+        position,
+        variantId: null,
+        description: custom.description,
+        sku: null,
+        quantity: custom.quantity,
+        unitPriceMinor,
+        customerDiscountMinor,
+        discountMinor: price.discountMinor,
+        taxMinor: price.taxMinor,
+        totalMinor: price.totalMinor,
+        trackInventory: false,
       })),
       ...cards.map((c) => ({
         tenantId: session.tenantId,
@@ -414,6 +459,14 @@ export class SalesService {
         trackInventory: false,
       })),
     ]);
+    if (overridden.length || pricedCustom.length) {
+      await this.events.audit('sale.price_override', { type: 'sale', id: input.id }, {
+        overrides: priced
+          .filter((p) => p.override !== undefined)
+          .map((p) => ({ variantId: p.v.variant.id, catalogPriceMinor: p.v.variant.priceMinor, unitPriceMinor: p.override, quantity: p.line.quantity })),
+        customItems: pricedCustom.map((p) => ({ description: p.custom.description, unitPriceMinor: p.unitPriceMinor, quantity: p.custom.quantity })),
+      });
+    }
     if (totals.totalMinor === 0) await this.tryComplete(await this.lockSale(input.id));
     return this.getSale(input.id);
   }
@@ -471,9 +524,11 @@ export class SalesService {
     manualDiscountMinor: number,
     pricing: Awaited<ReturnType<SalesService['customerPricing']>>,
     taxRateBps: number,
+    /** A price the cashier typed: used as is, instead of the catalog or level price. */
+    overrideMinor?: number,
   ) {
-    const levelPrice = pricing.levelPrices.get(variant.id);
-    const unitPriceMinor = levelPrice ?? variant.priceMinor;
+    const levelPrice = overrideMinor === undefined ? pricing.levelPrices.get(variant.id) : undefined;
+    const unitPriceMinor = overrideMinor ?? levelPrice ?? variant.priceMinor;
     const gross = unitPriceMinor * quantity;
     if (manualDiscountMinor > gross) throw new RangeError('Discount must be between zero and the line amount');
     const customerDiscountMinor = customerDiscount(gross - manualDiscountMinor, pricing.discountBps);
@@ -488,22 +543,28 @@ export class SalesService {
   /** Prices an unpaid sale's items again for its (new) customer, keeping the cashier's own discounts. */
   private async repriceForCustomer(sale: Sale, customerId: string | null) {
     const lines = await this.db.tx.select().from(schema.saleLines).where(eq(schema.saleLines.saleId, sale.id));
-    const items = lines.filter((l) => l.kind === 'item' && l.variantId);
+    const items = lines.filter((l) => l.kind === 'item');
     if (!items.length) return;
+    // Custom items and typed prices keep their price; only the customer's discount % changes.
+    const fixed = (l: (typeof items)[number]) => !l.variantId || l.originalPriceMinor !== null;
     const variants = await this.db.tx
       .select({ id: schema.productVariants.id, priceMinor: schema.productVariants.priceMinor })
       .from(schema.productVariants)
       .where(
-        inArray(
-          schema.productVariants.id,
-          items.map((l) => l.variantId!),
-        ),
+        items.some((l) => !fixed(l))
+          ? inArray(
+              schema.productVariants.id,
+              items.filter((l) => !fixed(l)).map((l) => l.variantId!),
+            )
+          : sql`false`,
       );
     const byId = new Map(variants.map((v) => [v.id, v]));
     const pricing = await this.customerPricing(customerId, [...byId.keys()]);
     for (const l of items) {
       const manual = l.discountMinor - l.customerDiscountMinor - l.rewardMinor;
-      const p = this.priceItem(byId.get(l.variantId!)!, l.quantity, manual, pricing, sale.taxRateBps);
+      const p = fixed(l)
+        ? this.priceItem({ id: l.variantId ?? '', priceMinor: l.unitPriceMinor }, l.quantity, manual, pricing, sale.taxRateBps, l.unitPriceMinor)
+        : this.priceItem(byId.get(l.variantId!)!, l.quantity, manual, pricing, sale.taxRateBps);
       await this.db.tx
         .update(schema.saleLines)
         .set({

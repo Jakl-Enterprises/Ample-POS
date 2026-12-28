@@ -111,6 +111,15 @@ suppliers.
 - **Registers.** A cashier opens a register with a starting float (from the web
   hub, or on a paired register device). Closing it compares the cash counted
   with the float plus cash sales minus cash refunds and records the over/short.
+- **Custom items and price changes** (needs `pos.price_override`; Owner and
+  Manager have it). *Custom item* beside the search box rings up something
+  that isn't in the catalog: a description, price and quantity. It's taxed
+  like any item and never touches stock. *Change price* under a cart line sells a
+  catalog item at a price the cashier types (typing the catalog price back
+  undoes it). Both are recorded in the audit log (`sale.price_override`, with the
+  catalog price replaced), and the sale page shows "price changed from…".
+  Typed prices stay put if the customer changes; the customer's discount %
+  still applies.
 - **Sales.** The server prices every sale from the catalog. Prices are entered
   before tax; each location has a sales tax rate, and tax is rounded per line.
   Line discounts need `pos.discount`. A sale completes once its payments cover
