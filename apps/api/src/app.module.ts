@@ -62,6 +62,8 @@ import { ScheduleController } from './workforce/schedule.controller';
 import { TimeClockController } from './workforce/timeclock.controller';
 import { OutboxWorker } from './worker/outbox.worker';
 import { AuditController } from './platform/audit.controller';
+import { DashboardController } from './platform/dashboard.controller';
+import { PageVisitsJobs } from './platform/page-visits.jobs';
 import { PlatformAdminController } from './platform/platform-admin.controller';
 import { PlatformAccess } from './platform/platform-access';
 import { PlatformDb } from './core/platform-db';
@@ -127,6 +129,7 @@ export class AppModule {
         ImportsController,
         AssistantController,
         AuditController,
+        DashboardController,
         CatalogController,
         InventoryController,
         CountsController,
@@ -180,6 +183,7 @@ export class AppModule {
         OutboxWorker,
         ShopifySyncService,
         ShopifyJobs,
+        PageVisitsJobs,
         WooSyncService,
         PinSignIn,
         WooJobs,

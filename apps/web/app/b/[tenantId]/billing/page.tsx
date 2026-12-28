@@ -28,7 +28,7 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
 
   return (
     <div className="max-w-3xl space-y-6">
-      <h1 className="text-2xl font-semibold">Billing</h1>
+      <h1 className="text-2xl font-semibold">Subscription</h1>
 
       {checkout === 'success' && !sub && (
         <p className="rounded border border-stone-200 bg-white p-3 text-sm">

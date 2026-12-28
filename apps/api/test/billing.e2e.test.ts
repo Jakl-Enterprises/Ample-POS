@@ -86,10 +86,9 @@ describe('billing (simulated)', () => {
     await manager.post('/billing/checkout').expect(403);
     expect((await manager.get('/tenant').expect(200)).body.billing.standing).toBe('trial');
 
-    const nav = (await owner.get('/navigation').expect(200)).body.sections
-      .find((s: { title: string }) => s.title === 'Settings')
-      .items.map((i: { label: string }) => i.label);
-    expect(nav).toContain('Billing');
+    // Subscription sits in the owner's account menu; the manager doesn't get it.
+    expect((await owner.get('/navigation').expect(200)).body.account.map((i: { label: string }) => i.label)).toContain('Subscription');
+    expect((await manager.get('/navigation').expect(200)).body.account.map((i: { label: string }) => i.label)).not.toContain('Subscription');
   });
 
   it('makes paid tools read-only after the trial until the business subscribes', async () => {

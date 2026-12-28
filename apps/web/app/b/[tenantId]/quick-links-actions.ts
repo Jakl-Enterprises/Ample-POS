@@ -26,3 +26,9 @@ export async function resetQuickLinks(tenantId: string): Promise<{ error?: strin
   revalidatePath(`/b/${tenantId}`, 'layout');
   return {};
 }
+
+/** Counts a page this person opened, for ranking their dashboard quick actions. Never fails the page. */
+export async function recordVisit(tenantId: string, path: string): Promise<void> {
+  if (typeof path !== 'string' || path.length > 300) return;
+  await api('/quick-links/visits', { tenantId, method: 'POST', body: { path } }).catch(() => undefined);
+}

@@ -1,7 +1,7 @@
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, NotFoundException, Patch, Put, Res, StreamableFile } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, NotFoundException, Patch, Post, Put, Res, StreamableFile } from '@nestjs/common';
 import { schema } from '@pos/db';
 import { hasPermission, MODULES } from '@pos/modules';
-import { eq } from 'drizzle-orm';
+import { and, desc, eq, gte, sql } from 'drizzle-orm';
 import type { Response } from 'express';
 import { z } from 'zod';
 import { Db } from '../core/database';
@@ -54,7 +54,9 @@ const receiptSettingsBody = z.object({
  * the team, reports, Misc, and Settings last. Each menu's pages are its sub-menu row.
  * A tool's pages appear only while it is turned on, wherever they sit. A tool page not placed here lands in Misc, which is hidden while empty.
  */
-const NAV_GROUPS = ['Point of Sale', 'Inventory', 'Receiving', 'Customers', 'Employees', 'Reports', 'Misc', 'Settings'] as const;
+const NAV_GROUPS = ['Point of Sale', 'Inventory', 'Receiving', 'Customers', 'Employees', 'Reports', 'Misc', 'Settings', 'Account'] as const;
+/** Not a top menu: these pages sit in the account menu (top right), for whoever may manage them. */
+const ACCOUNT_GROUP: NavGroup = 'Account';
 type NavGroup = (typeof NAV_GROUPS)[number];
 
 /** Where each tool page goes, by path. */
@@ -62,7 +64,7 @@ const TOOL_PAGE_GROUP: Record<string, NavGroup> = {
   '/sales/register': 'Point of Sale',
   '/sales': 'Point of Sale',
   '/sales-history': 'Point of Sale',
-  '/receipts': 'Point of Sale',
+  '/receipts': 'Settings',
   // Closing out the day: the register shifts and their cash counts. Pages added here should need
   // pos.register.manage ("Open, close and reconcile registers") like Registers does.
   '/registers': 'Point of Sale',
@@ -74,7 +76,7 @@ const TOOL_PAGE_GROUP: Record<string, NavGroup> = {
   '/purchasing/suppliers': 'Receiving',
   '/customers': 'Customers',
   '/loyalty': 'Customers',
-  '/payments': 'Settings',
+  '/payments': 'Account',
   '/reports': 'Reports',
   '/clock': 'Employees',
   '/timecards': 'Employees',
@@ -84,14 +86,14 @@ const TOOL_PAGE_GROUP: Record<string, NavGroup> = {
 
 /** Pages that are part of every business, not of a tool. */
 const BUSINESS_PAGES: { group: NavGroup; label: string; path: string; permission?: string; alsoActive?: string[] }[] = [
-  { group: 'Settings', label: 'Modules', path: '/tools', permission: 'modules.manage' },
+  { group: 'Account', label: 'Modules', path: '/tools', permission: 'modules.manage' },
+  { group: 'Account', label: 'Subscription', path: '/billing', permission: 'billing.manage' },
   { group: 'Settings', label: 'Devices', path: '/devices', permission: 'devices.manage' },
   { group: 'Settings', label: 'API & webhooks', path: '/developers', permission: 'api.manage' },
   // Everyone may look; only tenant.manage and locations.manage may change things. Locations & taxes is its second tab.
   { group: 'Settings', label: 'Business details', path: '/business', alsoActive: ['/locations'] },
   { group: 'Employees', label: 'Profiles', path: '/team', permission: 'members.read' },
   { group: 'Employees', label: 'Roles', path: '/roles', permission: 'roles.manage' },
-  { group: 'Settings', label: 'Billing', path: '/billing', permission: 'billing.manage' },
   { group: 'Settings', label: 'Import & export', path: '/import', permission: 'data.manage' },
   { group: 'Settings', label: 'Audit log', path: '/audit', permission: 'audit.read' },
 ];
@@ -99,11 +101,12 @@ const BUSINESS_PAGES: { group: NavGroup; label: string; path: string; permission
 /** Page order within a group, where it matters; pages not listed keep their order after these. */
 const GROUP_ORDER: Partial<Record<NavGroup, string[]>> = {
   // Ringing up a sale first; closing out the day after the sales.
-  'Point of Sale': ['/sales/register', '/sales', '/sales-history', '/receipts', '/registers', '/gift-cards'],
+  'Point of Sale': ['/sales/register', '/sales', '/sales-history', '/registers', '/gift-cards'],
   // The people and what they may do first, then their hours.
   Employees: ['/team', '/roles', '/clock', '/timecards', '/schedule'],
   // The business's own setup first, then tool settings, then billing and data, then the record of who did what.
-  Settings: ['/business', '/tools', '/devices', '/payments', '/sync', '/billing', '/import', '/developers', '/audit'],
+  Settings: ['/business', '/devices', '/receipts', '/sync', '/import', '/developers', '/audit'],
+  Account: ['/tools', '/payments', '/billing'],
 };
 
 /** The dashboard, which every member has: '/' in quick links. */
@@ -111,6 +114,7 @@ const HOME = '/';
 /** Quick links for someone who hasn't chosen their own: the dashboard, making a sale, and products. */
 const DEFAULT_QUICK_LINKS = [HOME, '/sales/register', '/catalog'];
 
+const visitBody = z.object({ path: z.string().trim().min(1).max(300).regex(/^\/[\w\-/.]*$/, 'Not a page path') });
 const quickLinksBody = z.object({
   paths: z
     .array(z.string().max(100))
@@ -240,7 +244,8 @@ export class TenantController {
   /** The menus for the admin hub: pages of enabled tools and of the business, grouped by job and filtered by permission. */
   @Get('navigation')
   async navigation() {
-    return { sections: await this.menu() };
+    const all = await this.menu();
+    return { sections: all.filter((s) => s.title !== ACCOUNT_GROUP), account: all.find((s) => s.title === ACCOUNT_GROUP)?.items ?? [] };
   }
 
   /**
@@ -277,8 +282,42 @@ export class TenantController {
     await this.db.tx.delete(schema.memberQuickLinks).where(eq(schema.memberQuickLinks.userId, currentUserId()));
   }
 
+  /**
+   * Counts a page this person opened, for ranking their dashboard quick actions. A detail page
+   * counts for its menu page (/catalog/123 is Products); the dashboard and pages outside their
+   * menu aren't counted. Only the page, the day and a count are kept, for 30 days.
+   */
+  @Post('quick-links/visits')
+  @HttpCode(204)
+  async recordVisit(@Body(new ZodPipe(visitBody)) body: z.infer<typeof visitBody>) {
+    const allowed = [...(await this.linkablePaths())].filter((p) => p !== HOME);
+    const page = allowed.filter((p) => body.path === p || body.path.startsWith(`${p}/`)).sort((a, b) => b.length - a.length)[0];
+    if (!page) return;
+    const v = schema.memberPageVisits;
+    await this.db.tx
+      .insert(v)
+      .values({ tenantId: currentTenant().tenantId, userId: currentUserId(), path: page, day: sql`current_date`, visits: 1 })
+      .onConflictDoUpdate({ target: [v.tenantId, v.userId, v.path, v.day], set: { visits: sql`${v.visits} + 1` } });
+  }
+
+  /** This person's most-opened pages over the last 30 days, most first (pages they can still open). */
+  @Get('quick-links/ranked')
+  async rankedLinks() {
+    const allowed = await this.linkablePaths();
+    const v = schema.memberPageVisits;
+    const total = sql<number>`sum(${v.visits})`.mapWith(Number);
+    const rows = await this.db.tx
+      .select({ path: v.path, visits: total })
+      .from(v)
+      .where(and(eq(v.userId, currentUserId()), gte(v.day, sql`current_date - 30`)))
+      .groupBy(v.path)
+      .orderBy(desc(total), v.path)
+      .limit(20);
+    return { pages: rows.filter((r) => allowed.has(r.path) && r.path !== HOME).slice(0, 8) };
+  }
+
   private async linkablePaths(): Promise<Set<string>> {
-    return new Set([HOME, ...(await this.menu()).flatMap((s) => s.items.map((i) => i.path))]);
+    return new Set([HOME, ...(await this.menu()).filter((s) => s.title !== ACCOUNT_GROUP).flatMap((s) => s.items.map((i) => i.path))]);
   }
 
   private async menu() {

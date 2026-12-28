@@ -26,6 +26,7 @@ devices and an audit trail.
 | 10 | Gift cards: sell, reload, pay with, refund | **Done** |
 | 11 | Purchase orders: suppliers, ordering, receiving into stock | **Done** |
 | 12 | New web hub layout: top menus, own quick links, global search (stage 1 of 3) | **Done** |
+| 13 | Dashboard: today's cards, store picker, quick actions, recent activity (stage 2 of 3) | **Done** |
 
 Every tool has working screens, and businesses pay only for the tools they turn on.
 
@@ -64,6 +65,33 @@ packages/sync    API client and offline sync engine shared by devices
   ChromeOS, but not on Windows) and says so elsewhere.
 - **Clock In/Out** sits in the top bar for anyone who can clock in. On phones
   and tablets the menus fold into the menu button.
+- **Account menu** (the person's name, top right): Your account, then
+  **Modules**, **Card payments** and **Subscription** for whoever may manage
+  them (the owner by default; `modules.manage`, `pos.payments.manage`,
+  `billing.manage`), then Switch business and Sign out. These pages are not in
+  the Settings menu and can't be quick links. `GET /navigation` returns them
+  as `account`, apart from the top menus in `sections`.
+
+## The dashboard
+
+- **Cards for today** (`GET /dashboard/summary`): sales (completed sales minus
+  refunds, in each store's own time zone), items at or below their reorder
+  point (opens Stock levels filtered to low stock), employees clocked in and
+  scheduled, and open purchase orders with how many are overdue or due today.
+  Each card appears only when its tool is on and the person's role can see it.
+- **Store picker.** With more than one store, the cards, the week's sales chart
+  and the sales in the activity list can be narrowed to one store; the choice
+  is remembered on that computer (a cookie per business).
+- **Quick actions** are the six pages the person opens most over the last 30
+  days, topped up with common pages. The hub counts one visit per page opened
+  (`POST /quick-links/visits`, detail pages count toward their menu page);
+  `GET /quick-links/ranked` returns the order. Counts are per person and day,
+  only pages in their menus count, and a background job deletes counts older
+  than 30 days every 6 hours.
+- **Recent activity** (`GET /dashboard/activity`) merges sales, refunds,
+  deliveries received and audit-log changes, newest first, with links to the
+  record. People with `audit.read` (owners and managers) see the whole
+  business; everyone else sees only their own.
 
 ## How tenant isolation works
 
@@ -192,7 +220,7 @@ suppliers.
   are told to ask a manager.
 - **Receipt barcode.** Receipts carry the receipt number as a Code 128 barcode
   (`RCPT1042`) on the printed page, emails, and ESC/POS and Star thermal
-  printers, under the *Receipt barcode* block on the Receipts page (hide it
+  printers, under the *Receipt barcode* block on the Receipt Designer page (hide it
   there to leave it off). Layouts saved before it existed get it at the end.
   Voided and unfinished sales print none.
 - **Sales.** The server prices every sale from the catalog. Prices are entered
@@ -224,7 +252,7 @@ suppliers.
 One layout (`packages/receipts`) is used for every receipt, so printed and
 emailed receipts always match. It shows:
 - the business name, the store's name and address (from Locations), and the
-  phone, website and footer message from Point of sale → Receipts;
+  phone, website and footer message from Settings → Receipt Designer;
 - the receipt number, the time in the store's time zone, and the cashier's
   first name;
 - the lines after discounts, which add up to the subtotal, then tax and total;
@@ -431,7 +459,7 @@ super admin made, so the website always matches what companies are billed.
   lists their businesses. Super admins also get the super admin dashboard
   from their account page and the businesses list.
 
-## Billing
+## Subscription (billing)
 
 - **Free trial, then a plan.** Every business gets 14 days free, then pays
   for one of three plans (in `packages/modules/src/plans.ts`):
@@ -674,7 +702,7 @@ except Owner) and a starting PIN like 1234.
 
 ## Card payments (merchant setup)
 
-Each business chooses how it takes cards on **Point of sale → Card payments**
+Each business chooses how it takes cards on **Card payments** (account menu, top right)
 (owners only, `pos.payments.manage`). Cash and gift cards work without either.
 
 - **Ample POS payments (built-in):**

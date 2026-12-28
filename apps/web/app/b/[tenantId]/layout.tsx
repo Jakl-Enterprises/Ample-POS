@@ -11,14 +11,14 @@ import { can, type CurrentTenant, type Me, type NavSection, type TenantBilling }
 export default async function TenantLayout({ children, params }: { children: ReactNode; params: Promise<{ tenantId: string }> }) {
   const { tenantId } = await params;
   let current: CurrentTenant;
-  let nav: { sections: NavSection[] };
+  let nav: { sections: NavSection[]; account?: { label: string; path: string }[] };
   let me: Me;
   let saved: { paths: string[] };
   let platform: { admin: boolean };
   try {
     [current, nav, me, saved, platform] = await Promise.all([
       api<CurrentTenant>('/tenant', { tenantId }),
-      api<{ sections: NavSection[] }>('/navigation', { tenantId }),
+      api<{ sections: NavSection[]; account?: { label: string; path: string }[] }>('/navigation', { tenantId }),
       api<Me>('/me'),
       api<{ paths: string[] }>('/quick-links', { tenantId }),
       api<{ admin: boolean }>('/platform/access'),
@@ -51,10 +51,12 @@ export default async function TenantLayout({ children, params }: { children: Rea
       tenantId={tenantId}
       base={base}
       businessName={current.tenant.name}
+      logoSrc={current.logoUpdatedAt ? `${base}/business/logo?v=${encodeURIComponent(current.logoUpdatedAt)}` : null}
       menus={menus}
       quickLinks={quickLinks}
       pages={pages}
       person={{ name: me.user.displayName || me.user.email || 'You', role: current.billing?.standing === 'trial' ? `${role} · Free trial` : role }}
+      accountLinks={(nav.account ?? []).map((i) => ({ label: i.label, href: `${base}${i.path}` }))}
       admin={platform.admin}
       sidebarCollapsed={(await cookies()).get(SIDEBAR_COOKIE)?.value === 'collapsed'}
       readOnly={Boolean(current.support)}
