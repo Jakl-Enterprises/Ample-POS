@@ -245,6 +245,15 @@ export async function closeRegister(tenantId: string, sessionId: string, _: Acti
   redirect(`/b/${tenantId}/sales?closed=${sessionId}`);
 }
 
+/** A completed sale by the number printed on its receipt, for a return at the register. */
+export async function findReceipt(tenantId: string, receiptNumber: number): Promise<Result<Sale>> {
+  return call(async () => {
+    const found = await api<{ sales: { id: string }[] }>(`/sales?receipt=${receiptNumber}&limit=1`, { tenantId });
+    if (!found.sales[0]) throw new ApiError(404, `No sale has receipt #${receiptNumber}`, undefined);
+    return api<Sale>(`/sales/${found.sales[0].id}`, { tenantId });
+  });
+}
+
 export interface RefundRequest {
   id: string;
   lines: { saleLineId: string; quantity: number }[];
