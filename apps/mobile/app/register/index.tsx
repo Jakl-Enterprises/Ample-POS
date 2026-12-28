@@ -1,3 +1,4 @@
+import { parseReceiptBarcode } from '@pos/receipts';
 import { formatMoney, parseMoney, priceCart, Receiving, type CatalogVariant, type CustomerPricing } from '@pos/sync';
 import { randomUUID } from 'expo-crypto';
 import { CameraView, useCameraPermissions } from 'expo-camera';
@@ -91,7 +92,7 @@ function confirmLeave(onConfirm: () => void) {
 }
 
 function Sell() {
-  const { catalog, cart, setCart, checkout, register, saleId, terminal, refreshCatalog, customersOn, customer } = useRegister();
+  const { catalog, cart, setCart, checkout, register, saleId, terminal, refreshCatalog, customersOn, customer, canRefund } = useRegister();
   const { api } = useSession();
   const [canReceive, setCanReceive] = useState(false);
   useEffect(() => {
@@ -167,6 +168,18 @@ function Sell() {
   const handleCode = (code: string) => {
     const trimmed = code.trim();
     if (!trimmed) return;
+    // The barcode on one of our receipts: start a return for it.
+    const receipt = parseReceiptBarcode(trimmed);
+    if (receipt) {
+      setQuery('');
+      if (!canRefund) {
+        Vibration.vibrate(200);
+        setFeedback({ ok: false, text: `That’s the barcode on receipt #${receipt}. Ask a manager to do the return.` });
+        return;
+      }
+      router.push({ pathname: '/register/return', params: { receipt: String(receipt) } });
+      return;
+    }
     const v = catalog.find(trimmed);
     if (v) {
       add(v);
@@ -202,7 +215,7 @@ function Sell() {
       <Stack.Screen
         options={{
           headerRight: () => (
-            <Pressable onPress={() => menu(refreshCatalog, canReceive)} hitSlop={12}>
+            <Pressable onPress={() => menu(refreshCatalog, canReceive, canRefund)} hitSlop={12}>
               <Text style={{ color: colors.brand, fontSize: 16 }}>More</Text>
             </Pressable>
           ),
@@ -367,8 +380,9 @@ function Sell() {
   );
 }
 
-function menu(refreshCatalog: () => Promise<void>, canReceive: boolean) {
+function menu(refreshCatalog: () => Promise<void>, canReceive: boolean, canRefund: boolean) {
   Alert.alert('Register', undefined, [
+    ...(canRefund ? [{ text: 'Return', onPress: () => router.push('/register/return') }] : []),
     { text: 'Card reader', onPress: () => router.push('/register/reader') },
     {
       text: 'Update products',

@@ -138,11 +138,15 @@ suppliers.
 - **Returns at the register** (needs `pos.refund`; Owner and Manager have it).
   Scan the barcode on the receipt into the search box (or press *Return* and
   type the receipt number) to bring up the sale and what can still come back
-  (each item's price, how many are left after earlier refunds). Choose the items, whether they go back in stock, and a
-  reason; the money goes back the way it was paid: cash from the cashier's open
-  register, cards to the card, Interac debit on the card reader, store credit
-  and charge accounts to the customer's account. It's the same refund as on the
-  sale page, so partial returns, restocking and the audit log work the same.
+  (each item's price, how many are left after earlier refunds). Choose the
+  items, whether they go back in stock, and a reason; the money goes back the
+  way it was paid: cash from the cashier's open register, cards to the card,
+  Interac debit on the card reader, store credit and charge accounts to the
+  customer's account. It's the same refund as on the sale page, so partial
+  returns, restocking and the audit log work the same. The tablet app does it
+  too: scan the receipt with the camera or a scanner on the register screen, or
+  choose *Return* under *More*. Staff without `pos.refund` who scan a receipt
+  are told to ask a manager.
 - **Receipt barcode.** Receipts carry the receipt number as a Code 128 barcode
   (`RCPT1042`) on the printed page, emails, and ESC/POS and Star thermal
   printers, under the *Receipt barcode* block on the Receipts page (hide it
