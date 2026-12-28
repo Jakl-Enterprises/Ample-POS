@@ -130,16 +130,16 @@ describe('modules', () => {
 
     const ownerNav = await owner.get('/navigation').expect(200);
     const titles = ownerNav.body.sections.map((s: { title: string }) => s.title);
-    // Grouped by job, cashier work first, Settings at the bottom; empty groups (here Misc) are left out.
-    expect(titles).toEqual(['Point of Sale', 'Inventory', 'Customers', 'End of Day', 'Team', 'Settings']);
+    // The top menus, grouped by job, cashier work first, Settings last; empty groups (here Receiving, Misc) are left out.
+    expect(titles).toEqual(['Point of Sale', 'Inventory', 'Customers', 'Employees', 'Settings']);
     type Nav = { body: { sections: { title: string; items: { label: string; moduleId?: string }[] }[] } };
     const items = (title: string, nav: Nav) => nav.body.sections.find((s) => s.title === title)!.items.map((i) => i.label);
-    expect(items('Point of Sale', ownerNav)).toEqual(['Make a Sale', 'Sales', 'Sales history', 'Receipts']);
+    expect(items('Point of Sale', ownerNav)).toEqual(['Make a Sale', 'Sales', 'Sales history', 'Receipts', 'Registers', 'Gift cards']);
     expect((ownerNav as { body: { sections: { items: { label: string; path: string }[] }[] } }).body.sections[0]!.items[0]!.path).toBe('/sales/register');
     expect(items('Inventory', ownerNav)[0]).toBe('Products');
-    expect(items('Customers', ownerNav)).toEqual(['Customers', 'Gift cards']);
-    expect(items('End of Day', ownerNav)).toEqual(['Registers']);
-    expect(items('Team', ownerNav)).toEqual(['Team', 'Roles', 'Clock in / out', 'Timecards', 'Schedule', 'Tasks']);
+    expect(items('Customers', ownerNav)).toEqual(['Customers']);
+    // Tasks is being retired: on or not, it isn't in the menus.
+    expect(items('Employees', ownerNav)).toEqual(['Profiles', 'Roles', 'Clock in / out', 'Timecards', 'Schedule']);
     expect(items('Settings', ownerNav)).toEqual([
       'Business details',
       'Modules',
@@ -159,15 +159,16 @@ describe('modules', () => {
     // Tool pages say which tool they belong to; the business's own pages don't.
     const all = (ownerNav as Nav).body.sections.flatMap((s) => s.items);
     expect(all.find((i) => i.label === 'Gift cards')!.moduleId).toBe('gift-cards');
-    expect(all.find((i) => i.label === 'Team')!.moduleId).toBeUndefined();
+    expect(all.find((i) => i.label === 'Profiles')!.moduleId).toBeUndefined();
 
     // Staff see only what their role allows.
     const staff = await owner.invite(await Client.signIn(app), 'staff');
     const staffNav = await staff.get('/navigation').expect(200);
-    expect(staffNav.body.sections.map((s: { title: string }) => s.title)).toEqual(['Point of Sale', 'Inventory', 'Customers', 'Team', 'Settings']);
+    expect(staffNav.body.sections.map((s: { title: string }) => s.title)).toEqual(['Point of Sale', 'Inventory', 'Customers', 'Employees', 'Settings']);
     expect(items('Point of Sale', staffNav)[0]).toBe('Make a Sale');
-    expect(items('Team', staffNav)).toEqual(['Clock in / out', 'Schedule', 'Tasks']);
-    // No register permission, so no End of Day group; Business details stays open to look at, as Locations was.
+    expect(items('Point of Sale', staffNav)).not.toContain('Registers');
+    expect(items('Employees', staffNav)).toEqual(['Clock in / out', 'Schedule']);
+    // Business details stays open to look at, as Locations was.
     expect(items('Settings', staffNav)).toEqual(['Business details']);
   });
 

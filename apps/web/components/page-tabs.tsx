@@ -9,7 +9,7 @@ export function PageTabs({ label, tabs, current }: { label: string; tabs: { href
           key={t.href}
           href={t.href}
           aria-current={t.href === current ? 'page' : undefined}
-          className={`-mb-px border-b-2 px-3 py-2 text-sm ${t.href === current ? 'border-brand font-medium text-brand' : 'border-transparent text-stone-600 hover:text-stone-900'}`}
+          className={`-mb-px border-b-2 px-3 py-2 text-sm ${t.href === current ? 'border-navy font-medium text-navy' : 'border-transparent text-stone-600 hover:text-stone-900'}`}
         >
           {t.label}
         </Link>
