@@ -75,7 +75,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ tenan
                           <>
                             {' '}
                             <Link href={`/b/${tenantId}/sales/${e.saleId}`} className="text-brand hover:underline">
-                              {e.receiptNumber ? `#${e.receiptNumber}` : 'sale'}
+                              {e.receiptNumber ? `#${e.receiptNumber}` : 'transaction'}
                             </Link>
                           </>
                         )}
@@ -138,7 +138,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ tenan
                             {e.kind === 'earn' ? (e.points > 0 ? 'Earned on ' : 'Taken back on ') : e.points < 0 ? 'Reward used on ' : 'Reward returned on '}
                             {e.saleId ? (
                               <Link href={`/b/${tenantId}/sales/${e.saleId}`} className="hover:underline">
-                                {e.receiptNumber ? `receipt #${e.receiptNumber}` : 'a sale'}
+                                {e.receiptNumber ? `receipt #${e.receiptNumber}` : 'a transaction'}
                               </Link>
                             ) : (
                               'a sale'
@@ -313,7 +313,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ tenan
           <ActionForm action={deleteCustomer.bind(null, tenantId, customer.id)} className="card space-y-2 border-red-200">
             <h2 className="font-medium">Delete customer</h2>
             <p className="text-sm text-stone-600">
-              Removes their name and contact details for good. Their past sales stay in your records, without a customer.
+              Removes their name and contact details for good. Their past transactions stay in your records, without a customer.
             </p>
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" name="confirm" /> Delete {customer.name}’s details

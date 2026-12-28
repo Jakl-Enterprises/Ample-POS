@@ -43,7 +43,7 @@ export default async function RegistersPage({
           returnTo="registers"
         />
       )}
-      <p className="text-sm text-stone-600">Each row is one shift. Expected cash is the starting float plus cash sales minus cash refunds.</p>
+      <p className="text-sm text-stone-600">Each row is one shift. Expected cash is the starting float plus cash transactions minus cash refunds.</p>
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="text-left text-stone-500">
@@ -51,7 +51,7 @@ export default async function RegistersPage({
               <th className="pb-2">Opened</th>
               <th className="pb-2">Location</th>
               <th className="pb-2">Status</th>
-              <th className="pb-2 text-right">Sales</th>
+              <th className="pb-2 text-right">Transactions</th>
               <th className="pb-2 text-right">Card</th>
               <th className="pb-2 text-right">Cash</th>
               <th className="pb-2 text-right">Expected cash</th>

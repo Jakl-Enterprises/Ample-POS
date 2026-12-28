@@ -136,9 +136,9 @@ export default async function Dashboard({ params }: { params: Promise<{ tenantId
           {summary.sales && (
             <Card
               icon="chart"
-              label="Sales today"
+              label="Transactions today"
               value={money(summary.sales.netMinor)}
-              note={`${summary.sales.count} sale${summary.sales.count === 1 ? '' : 's'}, after refunds`}
+              note={`${summary.sales.count} transaction${summary.sales.count === 1 ? '' : 's'}, after refunds`}
               href={byPath.get('/reports')?.href ?? byPath.get('/sales-history')?.href ?? null}
             />
           )}
@@ -218,9 +218,9 @@ export default async function Dashboard({ params }: { params: Promise<{ tenantId
           {week && (
             <section className="card">
               <div className="flex items-baseline justify-between">
-                <h2 className="font-semibold">Sales this week</h2>
+                <h2 className="font-semibold">Transactions this week</h2>
                 <span className="text-sm text-stone-500">
-                  {money(week.totals.netMinor)} · {week.totals.salesCount} sales
+                  {money(week.totals.netMinor)} · {week.totals.salesCount} transactions
                 </span>
               </div>
               <div className="mt-6 flex h-40 items-end gap-2 sm:gap-3">
@@ -277,7 +277,7 @@ export default async function Dashboard({ params }: { params: Promise<{ tenantId
             <span className="text-xs text-stone-500">{activity?.scope === 'mine' ? 'Yours' : 'Whole business'}</span>
           </div>
           {!activity || activity.entries.length === 0 ? (
-            <p className="mt-4 text-sm text-stone-500">Nothing yet. Sales, refunds, deliveries and changes show up here.</p>
+            <p className="mt-4 text-sm text-stone-500">Nothing yet. Transactions, refunds, deliveries and changes show up here.</p>
           ) : (
             <ol className="mt-3 divide-y divide-stone-100">
               {activity.entries.map((e, i) => {

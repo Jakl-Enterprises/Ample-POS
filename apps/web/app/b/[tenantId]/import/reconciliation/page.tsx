@@ -41,7 +41,7 @@ const KIND = {
   suppliers: 'Suppliers',
   gift_cards: 'Gift card balances',
   loyalty: 'Loyalty points',
-  sales: 'Sales history',
+  sales: 'Transaction history',
 } as const;
 
 const fmt = (unit: Unit, n: number) =>

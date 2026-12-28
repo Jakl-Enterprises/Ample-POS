@@ -190,7 +190,7 @@ export default function ReturnScreen() {
           </View>
 
           {sale.status !== 'completed' ? (
-            <Text style={styles.muted}>This sale was {sale.status === 'voided' ? 'voided' : 'never finished'}, so there’s nothing to refund.</Text>
+            <Text style={styles.muted}>This transaction was {sale.status === 'voided' ? 'voided' : 'never finished'}, so there’s nothing to refund.</Text>
           ) : !lines.length ? (
             <Text style={styles.muted}>Everything on this receipt has already been refunded.</Text>
           ) : (

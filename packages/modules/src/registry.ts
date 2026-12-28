@@ -88,14 +88,14 @@ export const MODULES: readonly ModuleDefinition[] = [
       { key: 'pos.price_override', description: 'Ring up custom items and change prices at the register' },
       { key: 'pos.register.manage', description: 'Open, close and reconcile registers' },
       { key: 'pos.receipts.manage', description: 'Change what receipts show' },
-      { key: 'pos.history.read', description: 'View every past sale, including sales imported from another system' },
+      { key: 'pos.history.read', description: 'View every past transaction, including transactions imported from another system' },
       { key: 'pos.payments.manage', description: 'Set up how the business takes card payments' },
     ],
     nav: [
       // Straight to this person's open register (or, with none open, to Sales to open one).
       { label: 'Make a Sale', path: '/sales/register', permission: 'pos.sell' },
-      { label: 'Sales', path: '/sales', permission: 'pos.sell' },
-      { label: 'Sales history', path: '/sales-history', permission: 'pos.history.read' },
+      { label: 'Transactions', path: '/sales', permission: 'pos.sell' },
+      { label: 'Transaction history', path: '/sales-history', permission: 'pos.history.read' },
       { label: 'Registers', path: '/registers', permission: 'pos.register.manage' },
       { label: 'Receipt Designer', path: '/receipts', permission: 'pos.receipts.manage' },
       { label: 'Card payments', path: '/payments', permission: 'pos.payments.manage' },
@@ -148,7 +148,7 @@ export const MODULES: readonly ModuleDefinition[] = [
   {
     id: 'reporting',
     name: 'Reporting',
-    description: 'Sales, inventory and labor reports across the modules you use.',
+    description: 'Transaction, inventory and labor reports across the modules you use.',
     version: '0.1.0',
     dependsOn: [],
     permissions: [{ key: 'reports.read', description: 'View reports' }],

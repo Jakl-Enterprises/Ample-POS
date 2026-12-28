@@ -49,7 +49,7 @@ export default async function GiftCardPage({ params }: { params: Promise<{ tenan
                       <>
                         {' · '}
                         <Link href={`/b/${tenantId}/sales/${e.saleId}`} className="hover:underline">
-                          {e.receiptNumber ? `receipt #${e.receiptNumber}` : 'sale'}
+                          {e.receiptNumber ? `receipt #${e.receiptNumber}` : 'transaction'}
                         </Link>
                       </>
                     )}

@@ -18,7 +18,7 @@ export default async function RegisterPage({ params }: { params: Promise<{ tenan
       <div className="flex items-baseline justify-between">
         <h1 className="text-2xl font-semibold">Register · {session.locationName}</h1>
         <a href={`/b/${tenantId}/sales`} className="text-sm text-stone-500 hover:underline">
-          Sales and closing
+          Transactions and closing
         </a>
       </div>
       <Register

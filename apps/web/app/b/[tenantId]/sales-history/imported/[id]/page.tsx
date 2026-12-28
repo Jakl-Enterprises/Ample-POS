@@ -20,11 +20,11 @@ export default async function ImportedSalePage({ params }: { params: Promise<{ t
   return (
     <div className="max-w-3xl space-y-6">
       <Link href={`/b/${tenantId}/sales-history`} className="text-sm text-stone-600 hover:underline">
-        ← Sales history
+        ← Transaction history
       </Link>
       <div>
         <h1 className="text-2xl font-semibold">
-          {sale.receipt ? `Receipt #${sale.receipt}` : 'Imported sale'}
+          {sale.receipt ? `Receipt #${sale.receipt}` : 'Imported transaction'}
           <span className="ml-3 rounded bg-stone-100 px-2 py-0.5 align-middle text-xs font-normal text-stone-600">Imported</span>
         </h1>
         <p className="mt-1 text-sm text-stone-600">

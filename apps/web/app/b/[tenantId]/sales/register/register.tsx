@@ -372,7 +372,7 @@ export function Register({ tenantId, sessionId, currency, taxRateBps, canDiscoun
   if (sale?.status === 'completed' || sale?.status === 'voided') {
     return (
       <div className="card max-w-md space-y-3">
-        <h2 className="text-xl font-semibold">{sale.status === 'completed' ? `Sale #${sale.receiptNumber} complete` : 'Sale voided'}</h2>
+        <h2 className="text-xl font-semibold">{sale.status === 'completed' ? `Transaction #${sale.receiptNumber} complete` : 'Transaction voided'}</h2>
         {change !== null && change > 0 && <p className="rounded-md bg-amber-50 p-3 text-lg font-semibold">Change due: {money(change)}</p>}
         <SaleTotals sale={sale} money={money} />
         {sale.status === 'completed' &&

@@ -55,7 +55,7 @@ export default async function ReceiptsPage({ params }: { params: Promise<{ tenan
         readOnly={!editable}
       />
       <p className="text-sm text-stone-600">
-        Print receipts from any sale’s page, or from the register app after a sale. The layout fits 80 mm and 58 mm receipt paper. Your logo is set on Business
+        Print receipts from any transaction’s page, or from the register app after a sale. The layout fits 80 mm and 58 mm receipt paper. Your logo is set on Business
         details.
       </p>
     </div>

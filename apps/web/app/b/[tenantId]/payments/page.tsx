@@ -180,7 +180,7 @@ export default async function PaymentsPage({
         {m.helcim.connected && (
           <div className="rounded-md bg-stone-50 p-3 text-sm">
             Helcim account connected{helcimOn ? '' : ' (not in use: connect it again to switch to Helcim)'}.
-            {!m.helcim.webhookConfigured && <p className="mt-1 text-amber-800">Add the webhook (below) so sales complete the moment the card is approved.</p>}
+            {!m.helcim.webhookConfigured && <p className="mt-1 text-amber-800">Add the webhook (below) so transactions complete the moment the card is approved.</p>}
           </div>
         )}
         {!m.helcim.connected && m.helcim.partnerSignup && (
@@ -287,7 +287,7 @@ export default async function PaymentsPage({
         <ActionForm action={turnOffCards.bind(null, tenantId)} className="card space-y-2 border-red-200">
           <h2 className="font-medium">Stop taking cards</h2>
           <p className="text-sm text-stone-600">
-            Registers stop offering card payments. Earlier card sales can still be refunded, and you can turn cards back on without setting up again.
+            Registers stop offering card payments. Earlier card transactions can still be refunded, and you can turn cards back on without setting up again.
           </p>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" name="confirm" /> Turn off card payments

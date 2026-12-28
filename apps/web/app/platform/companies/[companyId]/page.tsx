@@ -69,7 +69,7 @@ export default async function CompanyPage({ params, searchParams }: { params: Pr
       )}
 
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Sales, 30 days" value={money(c.stats.gross30Minor)} note={`${c.stats.sales30} sales · ${money(c.stats.refunds30Minor)} refunded`} />
+        <Stat label="Transactions, 30 days" value={money(c.stats.gross30Minor)} note={`${c.stats.sales30} transactions · ${money(c.stats.refunds30Minor)} refunded`} />
         <Stat label="Monthly bill" value={c.billing ? usd(c.billing.mrrMinor) : '—'} note={billingNote(c)} />
         <Stat label="Stores · devices" value={`${c.locations.filter((l) => !l.archivedAt).length} · ${c.stats.devices}`} note={`${c.members.length} people`} />
         <Stat

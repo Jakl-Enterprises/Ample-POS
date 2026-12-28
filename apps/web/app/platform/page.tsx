@@ -31,7 +31,7 @@ export default async function PlatformOverview({ searchParams }: { searchParams:
         <Stat
           label={`Sales processed, ${o.days} days`}
           value={usd(o.sales.grossMinor)}
-          note={`${o.sales.count.toLocaleString()} sales · ${usd(o.sales.refundsMinor)} refunded`}
+          note={`${o.sales.count.toLocaleString()} transactions · ${usd(o.sales.refundsMinor)} refunded`}
         />
         <Link href="/platform/issues" className="card hover:border-brand">
           <p className="text-sm text-stone-500">Open issues</p>
@@ -42,15 +42,15 @@ export default async function PlatformOverview({ searchParams }: { searchParams:
 
       <section className="card">
         <div className="flex items-baseline justify-between">
-          <h2 className="font-medium">Sales per day, all companies</h2>
+          <h2 className="font-medium">Transactions per day, all companies</h2>
           <span className="text-xs text-stone-500">Signups shown as dots</span>
         </div>
-        <div className="mt-4 flex h-40 items-end gap-0.5" role="img" aria-label="Sales per day">
+        <div className="mt-4 flex h-40 items-end gap-0.5" role="img" aria-label="Transactions per day">
           {o.daily.map((d) => (
             <div
               key={d.date}
               className="group relative flex h-full flex-1 flex-col justify-end"
-              title={`${d.date}: ${usd(d.grossMinor)}, ${d.sales} sales, ${d.signups} signups`}
+              title={`${d.date}: ${usd(d.grossMinor)}, ${d.sales} transactions, ${d.signups} signups`}
             >
               {d.signups > 0 && <span className="mx-auto mb-1 h-1.5 w-1.5 rounded-full bg-amber-500" />}
               <div
@@ -102,7 +102,7 @@ export default async function PlatformOverview({ searchParams }: { searchParams:
         </section>
         <section className="card space-y-2">
           <h2 className="font-medium">Busiest companies</h2>
-          {o.topCompanies.length === 0 && <p className="text-sm text-stone-500">No sales yet.</p>}
+          {o.topCompanies.length === 0 && <p className="text-sm text-stone-500">No transactions yet.</p>}
           {o.topCompanies.map((c) => (
             <Link key={c.id} href={`/platform/companies/${c.id}`} className="flex justify-between text-sm hover:underline">
               <span>{c.name}</span>

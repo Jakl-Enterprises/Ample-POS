@@ -8,7 +8,7 @@ import { stockOperation } from '../catalog-actions';
 
 const REASONS: Record<string, string> = {
   receive: 'Received',
-  sale: 'Sale',
+  sale: 'Transaction',
   return: 'Return',
   transfer_out: 'Transfer out',
   transfer_in: 'Transfer in',

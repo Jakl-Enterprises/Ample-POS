@@ -34,7 +34,7 @@ export async function saveProgram(tenantId: string, _: ActionState, form: FormDa
   return attempt(async () => {
     await api('/loyalty/program', { tenantId, method: 'PUT', body: { pointsPerDollar, rewardPoints, rewardValueMinor } });
     revalidatePath(`/b/${tenantId}/loyalty`);
-    return { ok: 'Saved. Sales from now on use these rates.' };
+    return { ok: 'Saved. Transactions from now on use these rates.' };
   });
 }
 
