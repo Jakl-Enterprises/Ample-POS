@@ -134,7 +134,7 @@ describe('modules', () => {
     expect(titles).toEqual(['Point of Sale', 'Inventory', 'Customers', 'Employees', 'Settings']);
     type Nav = { body: { sections: { title: string; items: { label: string; moduleId?: string }[] }[] } };
     const items = (title: string, nav: Nav) => nav.body.sections.find((s) => s.title === title)!.items.map((i) => i.label);
-    expect(items('Point of Sale', ownerNav)).toEqual(['Make a Sale', 'Transactions', 'Transaction history', 'Registers', 'Gift cards']);
+    expect(items('Point of Sale', ownerNav)).toEqual(['Make a Sale', 'Transactions', 'Transaction history', 'End of Day', 'Gift cards']);
     expect((ownerNav as { body: { sections: { items: { label: string; path: string }[] }[] } }).body.sections[0]!.items[0]!.path).toBe('/sales/register');
     expect(items('Inventory', ownerNav)[0]).toBe('Products');
     expect(items('Customers', ownerNav)).toEqual(['Customers']);
@@ -165,7 +165,7 @@ describe('modules', () => {
     const staffNav = await staff.get('/navigation').expect(200);
     expect(staffNav.body.sections.map((s: { title: string }) => s.title)).toEqual(['Point of Sale', 'Inventory', 'Customers', 'Employees', 'Settings']);
     expect(items('Point of Sale', staffNav)[0]).toBe('Make a Sale');
-    expect(items('Point of Sale', staffNav)).not.toContain('Registers');
+    expect(items('Point of Sale', staffNav)).not.toContain('End of Day');
     expect(items('Employees', staffNav)).toEqual(['Clock in / out', 'Schedule']);
     // Business details stays open to look at, as Locations was.
     expect(items('Settings', staffNav)).toEqual(['Business details']);

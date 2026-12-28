@@ -175,11 +175,14 @@ suppliers.
 - **Registers.** A cashier opens a register with a starting float (from the web
   hub, or on a paired register device). Closing it compares the cash counted
   with the float plus cash sales minus cash refunds and records the over/short.
-  Your open web register (*Go to register*, *Cash counted*, *Close register*, or
-  the form to open one) is on both *Sales* and *Point of Sale → Registers*; closing
-  shows the over/short on the page you closed from. *Point of Sale → Make a
-  Sale* goes straight to the register you have open on the web (one per person
-  signed in), or to *Sales* to open one.
+  *Point of Sale → Make a Sale* goes straight to the register you have open on
+  the web (one per person signed in), or shows the form to open one (store and
+  starting cash). Closing is part of *Point of Sale → End of Day* (needs
+  `pos.register.manage`; Owner and Manager have it): it lists every shift with
+  expected and counted cash, and each open register has *Cash counted* and
+  *Close*; the over/short shows after closing. The Transactions page lists
+  transactions only. Cashiers can still close their own register on a paired
+  tablet.
 - **Custom items and price changes** (needs `pos.price_override`; Owner and
   Manager have it). *Custom item* beside the search box rings up something
   that isn't in the catalog: a description, price and quantity. It's taxed

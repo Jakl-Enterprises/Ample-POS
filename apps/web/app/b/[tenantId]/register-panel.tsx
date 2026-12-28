@@ -7,8 +7,7 @@ import { closeRegister, openRegister, type CloseReturn } from './sales-actions';
 /**
  * This person's web register: the summary after closing one, then either the
  * open register (Go to register, Cash counted, Close register) or the form to
- * open one. Shown on Sales and on End of Day → Registers; closing comes back
- * to the page it was closed from.
+ * open one. Shown on End of Day; closing comes back there.
  */
 export function RegisterPanel({
   tenantId,
@@ -62,7 +61,19 @@ export function RegisterPanel({
             </ActionForm>
           </div>
         </section>
-      ) : locations.length ? (
+      ) : (
+        <OpenRegisterForm tenantId={tenantId} locations={locations} />
+      )}
+    </>
+  );
+}
+
+/** The register named by `?closed=` (a UUID), or null. */
+export const closedParam = (closed: string | undefined) => (closed && /^[0-9a-f-]{36}$/i.test(closed) ? closed : null);
+
+/** Opening a register: which store and the starting cash. Opening goes straight to ringing up. */
+export function OpenRegisterForm({ tenantId, locations }: { tenantId: string; locations: Location[] }) {
+  return locations.length ? (
         <ActionForm action={openRegister.bind(null, tenantId)} className="card flex flex-wrap items-end gap-3">
           <label className="text-sm">
             Location
@@ -88,10 +99,5 @@ export function RegisterPanel({
           </Link>{' '}
           before opening a register.
         </p>
-      )}
-    </>
-  );
+      );
 }
-
-/** The register named by `?closed=` (a UUID), or null. */
-export const closedParam = (closed: string | undefined) => (closed && /^[0-9a-f-]{36}$/i.test(closed) ? closed : null);

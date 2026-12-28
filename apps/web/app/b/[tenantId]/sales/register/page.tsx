@@ -1,7 +1,7 @@
-import { redirect } from 'next/navigation';
 import { api } from '@/lib/api';
 import { can, type CurrentTenant, type Location, type RegisterSummary } from '@/lib/types';
 import { Register } from './register';
+import { OpenRegisterForm } from '../../register-panel';
 
 export default async function RegisterPage({ params }: { params: Promise<{ tenantId: string }> }) {
   const { tenantId } = await params;
@@ -10,7 +10,15 @@ export default async function RegisterPage({ params }: { params: Promise<{ tenan
     api<{ session: RegisterSummary | null; paymentsProvider: string }>('/registers/sessions/current', { tenantId }),
     api<Location[]>('/locations', { tenantId }),
   ]);
-  if (!session) redirect(`/b/${tenantId}/sales`);
+  if (!session) {
+    return (
+      <div className="max-w-3xl space-y-4">
+        <h1 className="text-2xl font-semibold">Make a Sale</h1>
+        <p className="text-sm text-stone-600">Open a register to start ringing up. Count the cash in the drawer first.</p>
+        <OpenRegisterForm tenantId={tenantId} locations={locations} />
+      </div>
+    );
+  }
   const location = locations.find((l) => l.id === session.locationId);
 
   return (
@@ -18,7 +26,7 @@ export default async function RegisterPage({ params }: { params: Promise<{ tenan
       <div className="flex items-baseline justify-between">
         <h1 className="text-2xl font-semibold">Register · {session.locationName}</h1>
         <a href={`/b/${tenantId}/sales`} className="text-sm text-stone-500 hover:underline">
-          Transactions and closing
+          Transactions
         </a>
       </div>
       <Register
