@@ -65,9 +65,9 @@ export class ReceiptsController {
   }
 
   /** A logo that can't be read is left off the receipt rather than stopping it. */
-  private async logoFor(row: { updatedAt: Date; bytes: Buffer }) {
+  private async logoFor(kind: 'business' | 'receipt', row: { updatedAt: Date; bytes: Buffer }) {
     try {
-      return await cachedReceiptLogo(currentTenant().tenantId, row.updatedAt, row.bytes);
+      return await cachedReceiptLogo(`${currentTenant().tenantId}:${kind}`, row.updatedAt, row.bytes);
     } catch {
       return null;
     }
@@ -82,9 +82,11 @@ export class ReceiptsController {
         .from(schema.locations)
         .where(eq(schema.locations.id, sale.locationId)),
       tx.select({ name: schema.users.displayName, email: schema.users.email }).from(schema.users).where(eq(schema.users.id, sale.createdBy)),
-      tx.select().from(schema.tenantLogos),
+      // The separate receipt logo wins; otherwise the business logo.
+      tx.select().from(schema.tenantReceiptLogos),
     ]);
-    const logo = logoRow ? await this.logoFor(logoRow) : null;
+    const chosen = logoRow ? { kind: 'receipt' as const, row: logoRow } : await tx.select().from(schema.tenantLogos).then(([row]) => (row ? { kind: 'business' as const, row } : null));
+    const logo = chosen ? await this.logoFor(chosen.kind, chosen.row) : null;
     const layout = resolveReceiptLayout(tenant!.settings);
     // Balances go on the receipt when this sale touched the customer's account.
     const paid = sale.payments.filter((p) => p.status === 'succeeded');

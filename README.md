@@ -264,6 +264,12 @@ One layout (`packages/receipts`) is used for every receipt, so printed and
 emailed receipts always match. It shows:
 - the business name, the store's name and address (from Locations), and the
   phone, website and footer message from Settings → Receipt Designer;
+- the logo: the separate *Receipt logo* from Settings → Business details when
+  one is uploaded (for example a black-and-white version for receipt
+  printers), otherwise the business logo. Both are PNG, JPEG or WebP up to
+  1 MB, checked by their bytes, stored privately and served only to members
+  (`GET/PUT/DELETE /tenant/logo` and `/tenant/receipt-logo`, changes need
+  `tenant.manage`). The business logo also shows top left in the hub;
 - the receipt number, the time in the store's time zone, and the cashier's
   first name;
 - the lines after discounts, which add up to the subtotal, then tax and total;

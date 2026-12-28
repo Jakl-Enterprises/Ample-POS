@@ -28,14 +28,14 @@ export async function prepareReceiptLogo(bytes: Buffer): Promise<ReceiptLogo> {
   return { png: png.toString('base64'), raster: { width, height, data: raster.toString('base64') } };
 }
 
-/** Prepared logos by business, reused until the logo changes. */
+/** Prepared logos by business and kind (business or receipt logo), reused until the logo changes. */
 const cache = new Map<string, { updatedAt: number; logo: ReceiptLogo }>();
 
-export async function cachedReceiptLogo(tenantId: string, updatedAt: Date, bytes: Buffer): Promise<ReceiptLogo> {
-  const hit = cache.get(tenantId);
+export async function cachedReceiptLogo(key: string, updatedAt: Date, bytes: Buffer): Promise<ReceiptLogo> {
+  const hit = cache.get(key);
   if (hit && hit.updatedAt === updatedAt.getTime()) return hit.logo;
   const logo = await prepareReceiptLogo(bytes);
   if (cache.size >= 500) cache.delete(cache.keys().next().value!);
-  cache.set(tenantId, { updatedAt: updatedAt.getTime(), logo });
+  cache.set(key, { updatedAt: updatedAt.getTime(), logo });
   return logo;
 }

@@ -10,11 +10,17 @@ export default async function ReceiptsPage({ params }: { params: Promise<{ tenan
   const [current, locations] = await Promise.all([api<CurrentTenant>('/tenant', { tenantId }), api<Location[]>('/locations', { tenantId })]);
   const store = locations.find((l) => !l.archivedAt && l.kind === 'store') ?? locations.find((l) => !l.archivedAt);
   const layout = resolveReceiptLayout(current.tenant.receiptSettings);
+  // The receipt logo when there is one, otherwise the business logo, as real receipts do.
+  const logoSrc = current.receiptLogoUpdatedAt
+    ? `/b/${tenantId}/business/receipt-logo?v=${encodeURIComponent(current.receiptLogoUpdatedAt)}`
+    : current.logoUpdatedAt
+      ? `/b/${tenantId}/business/logo?v=${encodeURIComponent(current.logoUpdatedAt)}`
+      : null;
   // A made-up sale for the preview, with this business's name, logo and store.
   const sample: Receipt = {
     saleId: 'preview',
     business: { name: current.tenant.name, phone: null, website: null, footer: null },
-    logo: current.logoUpdatedAt ? { png: '', raster: { width: 0, height: 0, data: '' } } : null,
+    logo: logoSrc ? { png: '', raster: { width: 0, height: 0, data: '' } } : null,
     location: {
       name: store?.name ?? 'Main Street',
       address: store?.address ?? { line1: '100 Main St', city: 'Springfield', state: 'IL', postalCode: '62701', country: 'US' },
@@ -50,13 +56,12 @@ export default async function ReceiptsPage({ params }: { params: Promise<{ tenan
       <ReceiptEditor
         initial={layout}
         sample={sample}
-        logoSrc={current.logoUpdatedAt ? `/b/${tenantId}/business/logo?v=${encodeURIComponent(current.logoUpdatedAt)}` : null}
+        logoSrc={logoSrc}
         save={saveReceiptSettings.bind(null, tenantId)}
         readOnly={!editable}
       />
       <p className="text-sm text-stone-600">
-        Print receipts from any transaction’s page, or from the register app after a sale. The layout fits 80 mm and 58 mm receipt paper. Your logo is set on Business
-        details.
+        Print receipts from any transaction’s page, or from the register app after a sale. The layout fits 80 mm and 58 mm receipt paper. Your logo, and a separate receipt logo if you want one, are set on Business details.
       </p>
     </div>
   );
