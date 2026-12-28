@@ -111,6 +111,14 @@ suppliers.
 - **Registers.** A cashier opens a register with a starting float (from the web
   hub, or on a paired register device). Closing it compares the cash counted
   with the float plus cash sales minus cash refunds and records the over/short.
+- **Holding sales.** *Hold sale* (under the cart, with an optional name such as
+  "Blue jacket") parks the cart, its customer, gift cards and any payment on
+  account, so the cashier can serve the next person. *Held sales (N)* beside the
+  search box lists what's on hold at that location; any register open there can
+  *Resume* one into an empty cart (prices come from the catalog at that moment;
+  items archived meanwhile are left out and the register says so) or *Discard* it.
+  Resuming removes it at once, so two registers can't both take it. Up to 50 per
+  location. Holding, resuming and discarding are in the audit log.
 - **Sales.** The server prices every sale from the catalog. Prices are entered
   before tax; each location has a sales tax rate, and tax is rounded per line.
   Line discounts need `pos.discount`. A sale completes once its payments cover

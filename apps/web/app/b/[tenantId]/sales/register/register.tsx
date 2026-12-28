@@ -13,17 +13,24 @@ import {
   createSale,
   customerAccounts,
   customerPricing,
+  discardHeldSale,
   findProducts,
+  heldSales,
+  holdSale,
   payCash,
   payFromAccount,
   payGiftCard,
+  resumeHeldSale,
   startCard,
   voidSale,
   type CardReaderChoice,
   type CatalogHit,
   type CustomerPricing,
+  type HeldLine,
+  type HeldSaleSummary,
 } from '../../sales-actions';
 import { CustomerPicker } from '../customer-picker';
+import { HeldSalesPanel } from './held-sales';
 
 interface CartLine extends CatalogHit {
   quantity: number;
@@ -77,12 +84,20 @@ export function Register({ tenantId, sessionId, currency, taxRateBps, canDiscoun
   // Helcim: the readers to pick from when the store has several, and the one picked last (reused for the next sales).
   const [readerChoice, setReaderChoice] = useState<CardReaderChoice[] | null>(null);
   const [readerId, setReaderId] = useState<string | undefined>(undefined);
+  // Sales parked at this location; the hold form's label (null while it's closed).
+  const [held, setHeld] = useState<HeldSaleSummary[]>([]);
+  const [showHeld, setShowHeld] = useState(false);
+  const [holdLabel, setHoldLabel] = useState<string | null>(null);
+  const [notice, setNotice] = useState('');
+  // A resumed sale's payment on account, put back once the customer's balances have reloaded.
+  const restoreAccountPay = useRef<number | null>(null);
   const [pending, startTransition] = useTransition();
   const searchRef = useRef<HTMLInputElement>(null);
 
   const run = <T,>(fn: () => Promise<{ ok: true; data: T } | { ok: false; error: string }>, onData: (data: T) => void) =>
     startTransition(async () => {
       setError('');
+      setNotice('');
       const result = await fn();
       if (result.ok) onData(result.data);
       else setError(result.error);
@@ -129,7 +144,8 @@ export function Register({ tenantId, sessionId, currency, taxRateBps, canDiscoun
 
   // Look up what the customer has on account; a payment on account belongs to them alone.
   useEffect(() => {
-    setAccountPay(null);
+    setAccountPay(restoreAccountPay.current);
+    restoreAccountPay.current = null;
     setAccountPayInput('');
     setOwed(null);
     if (!customer) return;
@@ -163,6 +179,66 @@ export function Register({ tenantId, sessionId, currency, taxRateBps, canDiscoun
     );
   };
 
+  const refreshHeld = () => heldSales(tenantId).then((r) => r.ok && setHeld(r.data));
+  useEffect(() => {
+    // Load once; the list refreshes after each hold, resume or discard, and when opened.
+    heldSales(tenantId).then((r) => r.ok && setHeld(r.data));
+  }, [tenantId]);
+
+  const cartLines = (): HeldLine[] => [
+    ...cart.map((l) => ({ variantId: l.variantId, quantity: l.quantity, discountMinor: l.discountMinor })),
+    ...cards.map((c) => ({ giftCard: { code: c.code.trim() || undefined, amountMinor: c.amountMinor } })),
+    ...(accountPay ? [{ accountPayment: { amountMinor: accountPay } }] : []),
+  ];
+
+  const clearCart = () => {
+    setCart([]);
+    setCards([]);
+    setAccountPay(null);
+  };
+
+  const hold = (e: FormEvent) => {
+    e.preventDefault();
+    run(
+      () => holdSale(tenantId, { label: holdLabel?.trim() || undefined, customerId: customer?.id ?? null, lines: cartLines() }),
+      () => {
+        clearCart();
+        setCustomer(null);
+        setHoldLabel(null);
+        setNotice('Sale held. Find it under Held sales.');
+        refreshHeld();
+        searchRef.current?.focus();
+      },
+    );
+  };
+
+  const resume = (id: string) =>
+    run(
+      () => resumeHeldSale(tenantId, id),
+      (r) => {
+        setCart(r.items);
+        setCards(r.giftCards.map((g) => ({ key: crypto.randomUUID(), code: g.code ?? '', amountMinor: g.amountMinor })));
+        restoreAccountPay.current = r.accountPaymentMinor;
+        setCustomer(r.customer);
+        setShowHeld(false);
+        setNotice(
+          r.dropped
+            ? `Resumed. ${r.dropped} ${r.dropped === 1 ? 'line is' : 'lines are'} no longer available and ${r.dropped === 1 ? 'was' : 'were'} left out.`
+            : `Resumed${r.label ? ` “${r.label}”` : ''}.`,
+        );
+        refreshHeld();
+      },
+    );
+
+  const discard = (id: string) =>
+    run(
+      () => discardHeldSale(tenantId, id),
+      () => {
+        setNotice('Held sale discarded.');
+        refreshHeld();
+      },
+    );
+
   const update = (variantId: string, patch: Partial<CartLine>) =>
     setCart((c) => c.map((l) => (l.variantId === variantId ? { ...l, ...patch } : l)).filter((l) => l.quantity > 0));
 
@@ -172,11 +248,7 @@ export function Register({ tenantId, sessionId, currency, taxRateBps, canDiscoun
         createSale(tenantId, {
           id: crypto.randomUUID(),
           registerSessionId: sessionId,
-          lines: [
-            ...cart.map((l) => ({ variantId: l.variantId, quantity: l.quantity, discountMinor: l.discountMinor })),
-            ...cards.map((c) => ({ giftCard: { code: c.code.trim() || undefined, amountMinor: c.amountMinor } })),
-            ...(accountPay ? [{ accountPayment: { amountMinor: accountPay } }] : []),
-          ],
+          lines: cartLines(),
           customerId: customer?.id ?? null,
         }),
       (s) => {
@@ -468,8 +540,32 @@ export function Register({ tenantId, sessionId, currency, taxRateBps, canDiscoun
           <button className="btn-secondary" disabled={pending}>
             Find
           </button>
+          {held.length > 0 && (
+            <button
+              type="button"
+              className="btn-secondary whitespace-nowrap"
+              aria-expanded={showHeld}
+              onClick={() => {
+                setShowHeld(!showHeld);
+                refreshHeld();
+              }}
+            >
+              Held sales ({held.length})
+            </button>
+          )}
         </form>
         {error && <p className="text-sm text-red-700">{error}</p>}
+        {notice && <p className="text-sm text-teal-700">{notice}</p>}
+        {showHeld && (
+          <HeldSalesPanel
+            held={held}
+            cartEmpty={!cart.length && !cards.length && accountPay === null}
+            disabled={pending}
+            onResume={resume}
+            onDiscard={discard}
+            onClose={() => setShowHeld(false)}
+          />
+        )}
         {hits.length > 0 && (
           <ul className="card divide-y divide-stone-100 p-0">
             {hits.map((h) => (
@@ -681,18 +777,37 @@ export function Register({ tenantId, sessionId, currency, taxRateBps, canDiscoun
         <button className="btn mt-2 w-full py-3 text-base" disabled={(!cart.length && !cards.length && accountPay === null) || pending} onClick={charge}>
           Charge {money(estimate.total)}
         </button>
-        {cart.length + cards.length > 0 && (
-          <button
-            className="w-full text-sm text-stone-500 hover:underline"
-            onClick={() => {
-              setCart([]);
-              setCards([]);
-              setAccountPay(null);
-            }}
-          >
-            Clear cart
-          </button>
-        )}
+        {cart.length + cards.length > 0 &&
+          (holdLabel === null ? (
+            <div className="flex justify-center gap-6 text-sm text-stone-500">
+              <button className="hover:underline" disabled={pending} onClick={() => setHoldLabel('')}>
+                Hold sale
+              </button>
+              <button className="hover:underline" onClick={clearCart}>
+                Clear cart
+              </button>
+            </div>
+          ) : (
+            <form onSubmit={hold} className="space-y-2 border-t border-stone-100 pt-3">
+              <input
+                className="input"
+                value={holdLabel}
+                onChange={(e) => setHoldLabel(e.target.value)}
+                maxLength={60}
+                placeholder="Name or note, e.g. Blue jacket (optional)"
+                aria-label="Name for the held sale"
+                autoFocus
+              />
+              <div className="flex gap-2">
+                <button className="btn-secondary flex-1" disabled={pending}>
+                  Hold sale
+                </button>
+                <button type="button" className="text-sm text-stone-500 hover:underline" onClick={() => setHoldLabel(null)}>
+                  Cancel
+                </button>
+              </div>
+            </form>
+          ))}
       </div>
     </div>
   );
