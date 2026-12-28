@@ -25,7 +25,7 @@ export default function SignIn() {
     setPassword('');
     setCode('');
     setChallenge(null);
-    await update({ apiUrl, token, email: email.trim() });
+    await update({ apiUrl, token, email: email.trim(), userName: undefined, pinSignIn: undefined });
     router.replace('/');
   };
 
@@ -74,6 +74,9 @@ export default function SignIn() {
             <ErrorText>{error}</ErrorText>
             <Button title="Sign in" onPress={submit} busy={busy} disabled={!email.includes('@')} />
           </>
+        )}
+        {session.deviceCredential && session.tenantId && !challenge && (
+          <Button title="Sign in with a PIN instead" variant="secondary" onPress={() => router.replace('/pin')} />
         )}
         <Text style={styles.muted}>Forgot your password? Reset it from the web hub’s sign-in page, or ask your business owner for a reset link.</Text>
       </ScrollView>

@@ -219,3 +219,31 @@ describe('PIN rules', () => {
     for (const p of ['2580', '1357', '9142', '1123']) expect(pinProblem(p)).toBeNull();
   });
 });
+
+describe('PIN sign-in on a paired register', () => {
+  it('uses the device as the sign-in place, and refuses unknown or revoked devices', async () => {
+    const { owner, role, store } = await business();
+    const other = await business();
+    const { userId } = await addWithPin(owner, role('staff'), 'Riley');
+    const reg = (await owner.post('/devices', { locationId: store.id, name: 'Front till', kind: 'register' }).expect(201)).body;
+    const device = (r: request.Test, tenantId = owner.tenantId!, credential = reg.credential as string) =>
+      r.set('X-Tenant-Id', tenantId).set('X-Device-Credential', credential);
+
+    const page = (await device(http().get('/pin-device/people')).expect(200)).body;
+    expect(page).toMatchObject({ location: 'Main Street', people: [{ id: userId, name: 'Riley', locked: false }] });
+
+    await device(http().post('/pin-device/login').send({ userId, pin: '1234' })).expect(409);
+    const session = (await device(http().post('/pin-device/login').send({ userId, pin: '1234', newPin: '2580' })).expect(200)).body;
+    expect(session).toMatchObject({ tenantId: owner.tenantId, locationId: store.id });
+    // The PIN session and the device credential work together, as the tablet sends them.
+    await device(http().get('/device').set('Authorization', `Bearer ${session.token}`)).expect(200);
+
+    // No credential, a wrong one, or the right one sent for another business: refused.
+    await http().get('/pin-device/people').expect(401);
+    await device(http().get('/pin-device/people'), owner.tenantId, `${randomUUID()}.nope`).expect(401);
+    await device(http().get('/pin-device/people'), other.owner.tenantId).expect(401);
+
+    await owner.post(`/devices/${reg.device.id}/revoke`).expect(201);
+    await device(http().post('/pin-device/login').send({ userId, pin: '2580' })).expect(401);
+  });
+});

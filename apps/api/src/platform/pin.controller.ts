@@ -7,6 +7,7 @@ import {
   Get,
   HttpCode,
   HttpException,
+  Injectable,
   Inject,
   NotFoundException,
   Param,
@@ -26,6 +27,7 @@ import { APP_CONFIG, type AppConfig } from '../core/config';
 import { Db } from '../core/database';
 import { Public, RequirePermission } from '../core/decorators';
 import { Events } from '../core/events';
+import { verifyDeviceCredential } from '../core/device-auth';
 import { DUMMY_HASH, hashPassword, verifyPassword } from '../core/passwords';
 import { RateLimiter } from '../core/rate-limit';
 import { currentTenant, currentUserId } from '../core/request-context';
@@ -43,6 +45,7 @@ const pinBody = z.object({ pin });
 const loginBody = z.object({ userId: z.string().uuid(), pin, newPin: pin.optional() });
 /** Link codes are 32 random bytes, base64url: 43 characters. */
 const LINK_CODE = /^[A-Za-z0-9_-]{43}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const WINDOW = 15 * 60_000;
 /** Never: the database stores this for a lock only a manager can lift. */
 const FOREVER = new Date('9999-12-31T00:00:00Z');
@@ -142,21 +145,27 @@ export class TeamPinController {
   }
 }
 
-/** The public staff sign-in page behind a location's link: pick your name, type your PIN. */
-@Controller('pin')
-export class PinSignInController {
+/** Where a PIN sign-in happens: a location's link, or a paired register or handheld. */
+interface Place {
+  tenantId: string;
+  locationId: string;
+  /** Rate-limit key for this link or device. */
+  limitKey: string;
+}
+
+/** Pick your name, type your PIN: shared by the sign-in link and paired devices. */
+@Injectable()
+export class PinSignIn {
   constructor(
     private readonly db: Db,
     private readonly limiter: RateLimiter,
     private readonly events: Events,
   ) {}
 
-  @Public()
-  @Get(':code')
-  async page(@Param('code') code: string, @Req() req: Request) {
+  /** Business and location names and who can sign in there (names only). */
+  people(link: Place, req: Request) {
     this.limiter.check(`pin-page:${req.ip}`, 120, 'Too many requests. Try again in a few minutes.');
     this.limiter.hit(`pin-page:${req.ip}`, WINDOW);
-    const link = await this.link(code);
     return runAsSystem(this.db, link.tenantId, async () => {
       const tx = this.db.tx;
       const [place] = await tx
@@ -185,13 +194,9 @@ export class PinSignInController {
    * Sign in with a PIN. A PIN a manager chose must be replaced first: the reply is
    * 409 pin_change_required, and the page asks again with newPin.
    */
-  @Public()
-  @Post(':code/login')
-  @HttpCode(200)
-  async login(@Param('code') code: string, @Body(new ZodPipe(loginBody)) body: z.infer<typeof loginBody>, @Req() req: Request) {
+  async login(link: Place, body: z.infer<typeof loginBody>, req: Request) {
     this.limiter.check(`pin-ip:${req.ip}`, 30, 'Too many wrong PINs from here. Try again in 15 minutes.');
-    const link = await this.link(code);
-    this.limiter.check(`pin-link:${link.codeHash}`, 100, 'Too many wrong PINs on this sign-in page. Try again in 15 minutes.');
+    this.limiter.check(link.limitKey, 100, 'Too many wrong PINs here. Try again in 15 minutes.');
 
     const outcome = await runAsSystem(this.db, link.tenantId, async () => {
       const tx = this.db.tx;
@@ -256,7 +261,7 @@ export class PinSignInController {
         );
       case 'wrong':
         this.limiter.hit(`pin-ip:${req.ip}`, WINDOW);
-        this.limiter.hit(`pin-link:${link.codeHash}`, WINDOW);
+        this.limiter.hit(link.limitKey, WINDOW);
         throw new UnauthorizedException({ code: 'bad_pin', message: 'That PIN isn’t right' });
       case 'change':
         throw new ConflictException({ code: 'pin_change_required', message: 'Choose your own PIN to finish signing in' });
@@ -267,12 +272,80 @@ export class PinSignInController {
     }
   }
 
-  private async link(code: string): Promise<{ tenantId: string; locationId: string; codeHash: string }> {
+}
+
+/** The public staff sign-in page behind a location's link. */
+@Controller('pin')
+export class PinSignInController {
+  constructor(
+    private readonly db: Db,
+    private readonly pins: PinSignIn,
+  ) {}
+
+  @Public()
+  @Get(':code')
+  async page(@Param('code') code: string, @Req() req: Request) {
+    return this.pins.people(await this.link(code), req);
+  }
+
+  /**
+   * Sign in with a PIN. A PIN a manager chose must be replaced first: the reply is
+   * 409 pin_change_required, and the page asks again with newPin.
+   */
+  @Public()
+  @Post(':code/login')
+  @HttpCode(200)
+  async login(@Param('code') code: string, @Body(new ZodPipe(loginBody)) body: z.infer<typeof loginBody>, @Req() req: Request) {
+    return this.pins.login(await this.link(code), body, req);
+  }
+
+  private async link(code: string): Promise<Place> {
     if (!LINK_CODE.test(code)) throw new NotFoundException('This sign-in link isn’t valid. Ask a manager for the current one.');
     const codeHash = sha256(code);
     const [row] = await this.db.pool.execute<{ tenant_id: string; location_id: string }>(sql`select * from app_pin_link(${codeHash})`);
     if (!row) throw new NotFoundException('This sign-in link isn’t valid. Ask a manager for the current one.');
-    return { tenantId: row.tenant_id, locationId: row.location_id, codeHash };
+    return { tenantId: row.tenant_id, locationId: row.location_id, limitKey: `pin-link:${codeHash}` };
   }
 }
 
+/**
+ * PIN sign-in on a paired register or handheld: the device's own credential
+ * (X-Tenant-Id plus X-Device-Credential, from pairing) stands in for the link,
+ * and the device's location is where the person signs in.
+ */
+@Controller('pin-device')
+export class PinDeviceController {
+  constructor(
+    private readonly db: Db,
+    private readonly pins: PinSignIn,
+    private readonly limiter: RateLimiter,
+  ) {}
+
+  @Public()
+  @Get('people')
+  async people(@Req() req: Request) {
+    return this.pins.people(await this.device(req), req);
+  }
+
+  @Public()
+  @Post('login')
+  @HttpCode(200)
+  async login(@Body(new ZodPipe(loginBody)) body: z.infer<typeof loginBody>, @Req() req: Request) {
+    return this.pins.login(await this.device(req), body, req);
+  }
+
+  private async device(req: Request): Promise<Place> {
+    const tenantId = req.headers['x-tenant-id'];
+    const credential = req.headers['x-device-credential'];
+    const bad = () => new UnauthorizedException({ code: 'device_unknown', message: 'This device is not recognized or has been revoked. Pair it again.' });
+    if (typeof tenantId !== 'string' || !UUID.test(tenantId) || typeof credential !== 'string' || credential.length > 200) throw bad();
+    // Unknown credentials count against the address, like wrong PINs.
+    this.limiter.check(`pin-device-bad:${req.ip}`, 20, 'Too many tries from here. Try again in 15 minutes.');
+    const device = await runAsSystem(this.db, tenantId, () => verifyDeviceCredential(this.db.tx, credential));
+    if (!device) {
+      this.limiter.hit(`pin-device-bad:${req.ip}`, WINDOW);
+      throw bad();
+    }
+    return { tenantId, locationId: device.locationId, limitKey: `pin-device:${device.id}` };
+  }
+}

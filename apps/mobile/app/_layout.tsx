@@ -17,6 +17,7 @@ export default function RootLayout() {
             <Stack.Screen name="index" options={{ headerShown: false }} />
             <Stack.Screen name="sign-in" options={{ title: 'Sign in' }} />
             <Stack.Screen name="pair" options={{ title: 'Pair this device' }} />
+            <Stack.Screen name="pin" options={{ title: "Sign in", headerBackVisible: false, gestureEnabled: false }} />
             <Stack.Screen name="counts/index" options={{ title: 'Counts' }} />
             <Stack.Screen name="counts/[id]" options={{ title: 'Count' }} />
             <Stack.Screen name="register" options={{ headerShown: false }} />

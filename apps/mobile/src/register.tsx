@@ -1,5 +1,6 @@
-import { Cart, CatalogIndex, Checkout, registerButtons, type Customer, type RegisterButton, type RegisterButtonRef, type RegisterSession, type TerminalConfig } from '@pos/sync';
+import { ApiError, Cart, CatalogIndex, Checkout, registerButtons, type Customer, type RegisterButton, type RegisterButtonRef, type RegisterSession, type TerminalConfig } from '@pos/sync';
 import { randomUUID } from 'expo-crypto';
+import { router } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { loadCatalog, loadRegisterButtons, refreshCatalog } from './catalog-cache';
 import { useSession } from './session';
@@ -40,7 +41,7 @@ const RegisterContext = createContext<RegisterValue | null>(null);
 
 /** State for selling on a paired register: the open register, catalog and cart. */
 export function RegisterProvider({ children }: { children: ReactNode }) {
-  const { api } = useSession();
+  const { api, session, switchUser } = useSession();
   const checkout = useMemo(() => new Checkout(api, randomUUID), [api]);
   const [catalog, setCatalog] = useState(() => new CatalogIndex([]));
   const [catalogSyncedAt, setCatalogSyncedAt] = useState<string | null>(null);
@@ -67,10 +68,16 @@ export function RegisterProvider({ children }: { children: ReactNode }) {
       void checkout.toolEnabled('gift-cards').then(setGiftCardsOn, () => setGiftCardsOn(false));
       void checkout.canRefund().then(setCanRefund, () => setCanRefund(false));
     } catch (err) {
+      // A PIN sign-in ends after 12 hours: back to the names for the next sign-in.
+      if (err instanceof ApiError && err.status === 401 && session.pinSignIn) {
+        await switchUser();
+        router.replace('/pin');
+        return;
+      }
       setError((err as Error).message);
       setRegister((r) => (r === undefined ? null : r));
     }
-  }, [checkout]);
+  }, [checkout, session.pinSignIn, switchUser]);
 
   const refresh = useCallback(async () => {
     const index = await refreshCatalog(api);
