@@ -258,11 +258,25 @@ export async function deleteRole(
 const LOGO_MAX_BYTES = 1024 * 1024;
 
 /** Uploads the business logo (PNG, JPEG or WebP, at most 1 MB). The API checks the file's bytes too. */
-export async function uploadLogo(
-  tenantId: string,
-  _: ActionState,
-  form: FormData,
-): Promise<ActionState> {
+export async function uploadLogo(tenantId: string, _: ActionState, form: FormData): Promise<ActionState> {
+  return saveLogoFile(tenantId, "/tenant/logo", "Logo saved", form);
+}
+
+export async function removeLogo(tenantId: string, _: ActionState): Promise<ActionState> {
+  return dropLogo(tenantId, "/tenant/logo", "Logo removed");
+}
+
+/** Uploads a separate logo for receipts, with the same rules. */
+export async function uploadReceiptLogo(tenantId: string, _: ActionState, form: FormData): Promise<ActionState> {
+  return saveLogoFile(tenantId, "/tenant/receipt-logo", "Receipt logo saved", form);
+}
+
+/** Removes the receipt logo; receipts go back to the business logo. */
+export async function removeReceiptLogo(tenantId: string, _: ActionState): Promise<ActionState> {
+  return dropLogo(tenantId, "/tenant/receipt-logo", "Receipt logo removed; receipts use your logo again");
+}
+
+async function saveLogoFile(tenantId: string, path: "/tenant/logo" | "/tenant/receipt-logo", done: string, form: FormData): Promise<ActionState> {
   const file = form.get("logo");
   if (!(file instanceof File) || file.size === 0)
     return { error: "Choose an image file" };
@@ -270,20 +284,17 @@ export async function uploadLogo(
     return { error: "The logo must be 1 MB or smaller" };
   const data = Buffer.from(await file.arrayBuffer()).toString("base64");
   return attempt(async () => {
-    await api("/tenant/logo", { tenantId, method: "PUT", body: { data } });
+    await api(path, { tenantId, method: "PUT", body: { data } });
     revalidatePath(`/b/${tenantId}`, "layout");
-    return { ok: "Logo saved" };
+    return { ok: done };
   });
 }
 
-export async function removeLogo(
-  tenantId: string,
-  _: ActionState,
-): Promise<ActionState> {
+async function dropLogo(tenantId: string, path: "/tenant/logo" | "/tenant/receipt-logo", done: string): Promise<ActionState> {
   return attempt(async () => {
-    await api("/tenant/logo", { tenantId, method: "DELETE" });
+    await api(path, { tenantId, method: "DELETE" });
     revalidatePath(`/b/${tenantId}`, "layout");
-    return { ok: "Logo removed" };
+    return { ok: done };
   });
 }
 

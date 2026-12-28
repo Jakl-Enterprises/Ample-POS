@@ -637,6 +637,15 @@ export const tenantLogos = pgTable('tenant_logos', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** A separate receipt logo; receipts fall back to tenantLogos without one. */
+export const tenantReceiptLogos = pgTable('tenant_receipt_logos', {
+  tenantId: uuid('tenant_id').primaryKey(),
+  contentType: text('content_type').notNull(),
+  bytes: bytea('bytes').notNull(),
+  updatedBy: uuid('updated_by'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const tenantBilling = pgTable('tenant_billing', {
   tenantId: uuid('tenant_id').primaryKey(),
   trialEndsAt: timestamp('trial_ends_at', { withTimezone: true }).notNull(),

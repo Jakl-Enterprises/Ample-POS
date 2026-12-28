@@ -14,6 +14,13 @@ import { prepareReceiptLogo } from '../sales/receipt-logo';
 import { layoutText, RECEIPT_BLOCK_TYPES, resolveReceiptLayout } from '@pos/receipts';
 import { enabledModuleIds } from './modules.controller';
 
+/** The two logos: the business's own, and an optional separate one for receipts. */
+const LOGOS = {
+  business: { table: schema.tenantLogos, noun: 'logo', event: 'logo' },
+  receipt: { table: schema.tenantReceiptLogos, noun: 'receipt logo', event: 'receipt_logo' },
+} as const;
+type LogoKind = (typeof LOGOS)[keyof typeof LOGOS];
+
 /** Logos are capped at 1 MB; base64 adds a third, so the text may be up to about 1.4 MB. */
 export const LOGO_MAX_BYTES = 1024 * 1024;
 const logoBody = z.object({ data: z.string().min(1).max(Math.ceil((LOGO_MAX_BYTES * 4) / 3) + 4) });
@@ -135,10 +142,13 @@ export class TenantController {
     const [tenant] = await this.db.tx.select().from(schema.tenants);
     const [billing] = await this.db.tx.select().from(schema.tenantBilling);
     const [logo] = await this.db.tx.select({ updatedAt: schema.tenantLogos.updatedAt }).from(schema.tenantLogos);
+    const [receiptLogo] = await this.db.tx.select({ updatedAt: schema.tenantReceiptLogos.updatedAt }).from(schema.tenantReceiptLogos);
     return {
       tenant,
       // When the logo last changed, so pages can show it and refresh their copy; null without one.
       logoUpdatedAt: logo?.updatedAt ?? null,
+      // The same for the separate receipt logo; receipts use the business logo without one.
+      receiptLogoUpdatedAt: receiptLogo?.updatedAt ?? null,
       membership: {
         id: membership.membershipId,
         role: { id: membership.roleId, key: membership.roleKey },
@@ -177,21 +187,57 @@ export class TenantController {
 
   /** The business's logo, for its members only. */
   @Get('tenant/logo')
-  async logo(@Res({ passthrough: true }) res: Response) {
-    const [logo] = await this.db.tx.select().from(schema.tenantLogos);
-    if (!logo) throw new NotFoundException('This business has no logo');
+  logo(@Res({ passthrough: true }) res: Response) {
+    return this.serveLogo(LOGOS.business, res);
+  }
+
+  /** Sets the logo from a base64 PNG, JPEG or WebP of at most 1 MB. */
+  @RequirePermission('tenant.manage')
+  @Put('tenant/logo')
+  setLogo(@Body(new ZodPipe(logoBody)) body: z.infer<typeof logoBody>) {
+    return this.saveLogo(LOGOS.business, body.data);
+  }
+
+  @RequirePermission('tenant.manage')
+  @Delete('tenant/logo')
+  @HttpCode(204)
+  async removeLogo() {
+    await this.dropLogo(LOGOS.business);
+  }
+
+  /** The separate receipt logo, for members only; 404 when receipts use the business logo. */
+  @Get('tenant/receipt-logo')
+  receiptLogo(@Res({ passthrough: true }) res: Response) {
+    return this.serveLogo(LOGOS.receipt, res);
+  }
+
+  /** Sets the receipt logo, with the same rules as the business logo. */
+  @RequirePermission('tenant.manage')
+  @Put('tenant/receipt-logo')
+  setReceiptLogo(@Body(new ZodPipe(logoBody)) body: z.infer<typeof logoBody>) {
+    return this.saveLogo(LOGOS.receipt, body.data);
+  }
+
+  /** Removes the receipt logo; receipts go back to the business logo. */
+  @RequirePermission('tenant.manage')
+  @Delete('tenant/receipt-logo')
+  @HttpCode(204)
+  async removeReceiptLogo() {
+    await this.dropLogo(LOGOS.receipt);
+  }
+
+  private async serveLogo(kind: LogoKind, res: Response) {
+    const [logo] = await this.db.tx.select().from(kind.table);
+    if (!logo) throw new NotFoundException(`This business has no ${kind.noun}`);
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'private, max-age=300');
     res.setHeader('Content-Security-Policy', "default-src 'none'");
     return new StreamableFile(Buffer.from(logo.bytes), { type: logo.contentType, length: logo.bytes.length });
   }
 
-  /** Sets the logo from a base64 PNG, JPEG or WebP of at most 1 MB. */
-  @RequirePermission('tenant.manage')
-  @Put('tenant/logo')
-  async setLogo(@Body(new ZodPipe(logoBody)) body: z.infer<typeof logoBody>) {
+  private async saveLogo(kind: LogoKind, data: string) {
     const { tenantId } = currentTenant();
-    const text = body.data.replace(/^data:[^,]*,/, '').replace(/\s+/g, '');
+    const text = data.replace(/^data:[^,]*,/, '').replace(/\s+/g, '');
     if (!/^[A-Za-z0-9+/]+={0,2}$/.test(text)) throw new BadRequestException('The logo didn’t upload properly. Try again.');
     const bytes = Buffer.from(text, 'base64');
     if (bytes.length > LOGO_MAX_BYTES) throw new BadRequestException('The logo must be 1 MB or smaller');
@@ -203,21 +249,18 @@ export class TenantController {
     });
     const row = { tenantId, contentType, bytes, updatedBy: currentUserId(), updatedAt: new Date() };
     const [saved] = await this.db.tx
-      .insert(schema.tenantLogos)
+      .insert(kind.table)
       .values(row)
-      .onConflictDoUpdate({ target: schema.tenantLogos.tenantId, set: { contentType, bytes, updatedBy: row.updatedBy, updatedAt: row.updatedAt } })
-      .returning({ updatedAt: schema.tenantLogos.updatedAt });
-    await this.events.audit('tenant.logo_updated', { type: 'tenant', id: tenantId }, { contentType, bytes: bytes.length });
+      .onConflictDoUpdate({ target: kind.table.tenantId, set: { contentType, bytes, updatedBy: row.updatedBy, updatedAt: row.updatedAt } })
+      .returning({ updatedAt: kind.table.updatedAt });
+    await this.events.audit(`tenant.${kind.event}_updated`, { type: 'tenant', id: tenantId }, { contentType, bytes: bytes.length });
     return { contentType, bytes: bytes.length, updatedAt: saved!.updatedAt };
   }
 
-  @RequirePermission('tenant.manage')
-  @Delete('tenant/logo')
-  @HttpCode(204)
-  async removeLogo() {
+  private async dropLogo(kind: LogoKind) {
     const { tenantId } = currentTenant();
-    const removed = await this.db.tx.delete(schema.tenantLogos).where(eq(schema.tenantLogos.tenantId, tenantId)).returning({ tenantId: schema.tenantLogos.tenantId });
-    if (removed.length) await this.events.audit('tenant.logo_removed', { type: 'tenant', id: tenantId });
+    const removed = await this.db.tx.delete(kind.table).where(eq(kind.table.tenantId, tenantId)).returning({ tenantId: kind.table.tenantId });
+    if (removed.length) await this.events.audit(`tenant.${kind.event}_removed`, { type: 'tenant', id: tenantId });
   }
 
   /** What every receipt prints under the business name and at the bottom. */

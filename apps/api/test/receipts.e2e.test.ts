@@ -130,6 +130,39 @@ describe('receipts', () => {
     expect(mail.attachments).toEqual([{ filename: 'logo.png', content: logo.png, content_id: 'logo' }]);
   });
 
+  it('uses a separate receipt logo when there is one, and the business logo otherwise', async () => {
+    const { owner, sale } = await paidSale(app);
+    await owner.post(`/sales/${sale.id}/payments`, { id: randomUUID(), method: 'cash', tenderedMinor: 990 }).expect(201);
+    const square = (size: number) => sharp({ create: { width: size, height: size, channels: 3, background: '#000000' } }).png().toBuffer();
+    const rasterWidth = async () => (await owner.get(`/sales/${sale.id}/receipt`).expect(200)).body.logo?.raster.width ?? null;
+
+    // A 100px business logo, then a 50px receipt logo: receipts switch to the receipt logo.
+    await owner.put('/tenant/logo', { data: (await square(100)).toString('base64') }).expect(200);
+    expect(await rasterWidth()).toBe(100);
+    await owner.get('/tenant/receipt-logo').expect(404);
+    await owner.put('/tenant/receipt-logo', { data: (await square(50)).toString('base64') }).expect(200);
+    expect(await rasterWidth()).toBe(50);
+    const current = (await owner.get('/tenant').expect(200)).body;
+    expect(current.receiptLogoUpdatedAt).not.toBeNull();
+    expect(current.logoUpdatedAt).not.toBeNull();
+    const served = await owner.get('/tenant/receipt-logo').expect(200);
+    expect(served.headers['content-type']).toBe('image/png');
+    expect(served.headers['x-content-type-options']).toBe('nosniff');
+
+    // Same checks as the business logo: not an image, and only for tenant.manage.
+    await owner.put('/tenant/receipt-logo', { data: Buffer.from('<svg/>').toString('base64') }).expect(400);
+    const staff = await owner.invite(await Client.signIn(app), 'staff');
+    await staff.put('/tenant/receipt-logo', { data: (await square(10)).toString('base64') }).expect(403);
+    await staff.delete('/tenant/receipt-logo').expect(403);
+
+    // Removing it goes back to the business logo.
+    await owner.delete('/tenant/receipt-logo').expect(204);
+    expect(await rasterWidth()).toBe(100);
+    expect((await owner.get('/tenant').expect(200)).body.receiptLogoUpdatedAt).toBeNull();
+    const actions = (await owner.get('/audit').expect(200)).body.entries.map((e: { action: string }) => e.action);
+    expect(actions).toEqual(expect.arrayContaining(['tenant.receipt_logo_updated', 'tenant.receipt_logo_removed']));
+  });
+
   it('emails a completed sale’s receipt, without keeping the address', async () => {
     const { owner, sale } = await paidSale(app);
     await owner.post(`/sales/${sale.id}/receipt/email`, { email: 'customer@example.com' }).expect(409);

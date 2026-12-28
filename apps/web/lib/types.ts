@@ -11,6 +11,8 @@ export interface CurrentTenant {
   enabledModules: string[];
   /** When the business logo last changed; null without one. */
   logoUpdatedAt: string | null;
+  /** When the separate receipt logo last changed; null when receipts use the business logo. */
+  receiptLogoUpdatedAt: string | null;
   billing: TenantBilling | null;
   /** Set when Ample POS staff are viewing this business read-only. */
   support?: { expiresAt: string; reason: string } | null;
