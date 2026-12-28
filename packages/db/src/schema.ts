@@ -294,6 +294,18 @@ export const tenantCounters = pgTable(
 );
 
 /** PIN for a team member added by hand (migration 0051). Only the hash is kept. */
+/** Each person's own sidebar links in a business, in their order. */
+export const memberQuickLinks = pgTable(
+  'member_quick_links',
+  {
+    tenantId: uuid('tenant_id').notNull(),
+    userId: uuid('user_id').notNull(),
+    paths: text('paths').array().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.userId] })],
+);
+
 export const memberPins = pgTable(
   'member_pins',
   {
