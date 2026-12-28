@@ -2,8 +2,7 @@ import Link from 'next/link';
 import { api } from '@/lib/api';
 import { formatMoney } from '@/lib/money';
 import { formatDateTime, zoneFinder } from '@/lib/time';
-import type { CurrentTenant, Location, RegisterSummary, SaleSummary } from '@/lib/types';
-import { closedParam, RegisterPanel } from '../register-panel';
+import type { CurrentTenant, Location, SaleSummary } from '@/lib/types';
 
 const STATUS: Record<SaleSummary['status'], string> = {
   open: 'bg-sky-50 text-sky-800',
@@ -16,36 +15,23 @@ export default async function SalesPage({
   searchParams,
 }: {
   params: Promise<{ tenantId: string }>;
-  searchParams: Promise<{ receipt?: string; closed?: string }>;
+  searchParams: Promise<{ receipt?: string }>;
 }) {
   const { tenantId } = await params;
-  const { receipt, closed } = await searchParams;
-  const closedId = closedParam(closed);
-  const closedSession = closedId ? await api<RegisterSummary>(`/registers/sessions/${closedId}`, { tenantId }).catch(() => null) : null;
+  const { receipt } = await searchParams;
   const qs = receipt && /^\d+$/.test(receipt) ? `?receipt=${receipt}` : '?limit=50';
-  const [current, { session }, allLocations, { sales }] = await Promise.all([
+  const [current, allLocations, { sales }] = await Promise.all([
     api<CurrentTenant>('/tenant', { tenantId }),
-    api<{ session: RegisterSummary | null }>('/registers/sessions/current', { tenantId }),
     api<Location[]>('/locations?includeArchived=true', { tenantId }),
     api<{ sales: SaleSummary[] }>(`/sales${qs}`, { tenantId }),
   ]);
-  // Archived stores still have past sales; only open ones can open a register.
+  // Archived stores still have past transactions, shown in their own time zone.
   const zoneOf = zoneFinder(allLocations);
-  const locations = allLocations.filter((l) => !l.archivedAt);
   const money = (n: number) => formatMoney(n, current.tenant.currency);
 
   return (
     <div className="max-w-5xl space-y-6">
       <h1 className="text-2xl font-semibold">Transactions</h1>
-
-      <RegisterPanel
-        tenantId={tenantId}
-        currency={current.tenant.currency}
-        session={session}
-        closedSession={closedSession}
-        locations={locations}
-        returnTo="sales"
-      />
 
       <section className="space-y-2">
         <div className="flex items-center justify-between gap-2">

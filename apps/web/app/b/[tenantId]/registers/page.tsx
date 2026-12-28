@@ -2,7 +2,9 @@ import { api } from '@/lib/api';
 import { formatMoney } from '@/lib/money';
 import { formatDateTime, zoneFinder } from '@/lib/time';
 import { can, type CurrentTenant, type Location, type RegisterSummary } from '@/lib/types';
+import { ActionForm } from '@/components/action-form';
 import { closedParam, RegisterPanel } from '../register-panel';
+import { closeRegister } from '../sales-actions';
 
 export default async function RegistersPage({
   params,
@@ -32,7 +34,7 @@ export default async function RegistersPage({
 
   return (
     <div className="max-w-6xl space-y-6">
-      <h1 className="text-2xl font-semibold">Registers</h1>
+      <h1 className="text-2xl font-semibold">End of Day</h1>
       {sells && (
         <RegisterPanel
           tenantId={tenantId}
@@ -43,7 +45,10 @@ export default async function RegistersPage({
           returnTo="registers"
         />
       )}
-      <p className="text-sm text-stone-600">Each row is one shift. Expected cash is the starting float plus cash transactions minus cash refunds.</p>
+      <p className="text-sm text-stone-600">
+        Each row is one shift. Expected cash is the starting float plus cash transactions minus cash refunds. Close each open register with the cash
+        counted in its drawer.
+      </p>
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="text-left text-stone-500">
@@ -67,7 +72,16 @@ export default async function RegistersPage({
                   {s.locationName}
                   {s.deviceId ? '' : <span className="ml-1 text-xs text-stone-400">(web)</span>}
                 </td>
-                <td className="capitalize">{s.status}</td>
+                <td>
+                  {s.status === 'open' && s.id !== own?.session?.id ? (
+                    <ActionForm action={closeRegister.bind(null, tenantId, s.id, 'registers')} className="flex gap-1.5">
+                      <input name="counted" inputMode="decimal" placeholder="Cash counted" required aria-label={`Cash counted at ${s.locationName}`} className="input w-28 py-1" />
+                      <button className="btn-secondary py-1">Close</button>
+                    </ActionForm>
+                  ) : (
+                    <span className="capitalize">{s.status}</span>
+                  )}
+                </td>
                 <td className="text-right tabular-nums">
                   {s.totals.salesCount} · {money(s.totals.grossMinor)}
                 </td>

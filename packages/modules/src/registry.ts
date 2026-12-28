@@ -96,7 +96,7 @@ export const MODULES: readonly ModuleDefinition[] = [
       { label: 'Make a Sale', path: '/sales/register', permission: 'pos.sell' },
       { label: 'Transactions', path: '/sales', permission: 'pos.sell' },
       { label: 'Transaction history', path: '/sales-history', permission: 'pos.history.read' },
-      { label: 'Registers', path: '/registers', permission: 'pos.register.manage' },
+      { label: 'End of Day', path: '/registers', permission: 'pos.register.manage' },
       { label: 'Receipt Designer', path: '/receipts', permission: 'pos.receipts.manage' },
       { label: 'Card payments', path: '/payments', permission: 'pos.payments.manage' },
     ],

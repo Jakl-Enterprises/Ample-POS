@@ -252,8 +252,8 @@ export async function openRegister(tenantId: string, _: ActionState, form: FormD
   redirect(`/b/${tenantId}/sales/register`);
 }
 
-/** The pages a register can be closed from, and so where closing comes back to. */
-const CLOSE_RETURN = { sales: '/sales', registers: '/registers' } as const;
+/** The pages a register can be closed from (End of Day), and so where closing comes back to. */
+const CLOSE_RETURN = { registers: '/registers' } as const;
 export type CloseReturn = keyof typeof CLOSE_RETURN;
 
 export async function closeRegister(tenantId: string, sessionId: string, returnTo: CloseReturn, _: ActionState, form: FormData): Promise<ActionState> {
@@ -264,7 +264,7 @@ export async function closeRegister(tenantId: string, sessionId: string, returnT
   });
   if (result?.error) return result;
   // Show the closing summary (expected vs counted) on the page it was closed from.
-  redirect(`/b/${tenantId}${Object.hasOwn(CLOSE_RETURN, returnTo) ? CLOSE_RETURN[returnTo] : CLOSE_RETURN.sales}?closed=${sessionId}`);
+  redirect(`/b/${tenantId}${Object.hasOwn(CLOSE_RETURN, returnTo) ? CLOSE_RETURN[returnTo] : CLOSE_RETURN.registers}?closed=${sessionId}`);
 }
 
 /** A completed sale by the number printed on its receipt, for a return at the register. */
