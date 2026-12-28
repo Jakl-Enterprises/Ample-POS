@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { ActionForm } from '@/components/action-form';
+import { BusinessMark } from '@/components/business-mark';
 import { PlainHeader } from '@/components/app-shell';
 import { VerifyEmailBanner } from '@/components/verify-email-banner';
 import { api, authConfig } from '@/lib/api';
@@ -35,9 +36,7 @@ export default async function BusinessesPage() {
             {me.tenants.map((t) => (
               <li key={t.id}>
                 <Link href={`/b/${t.id}`} className="card group flex h-full items-center gap-4 transition hover:border-brand hover:shadow-md">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-lg font-semibold text-brand uppercase">
-                    {t.name.slice(0, 1)}
-                  </span>
+                  <BusinessMark name={t.name} src={`/b/${t.id}/business/logo`} className="h-11 w-11 shrink-0 rounded-xl bg-brand-soft text-lg text-brand" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold">{t.name}</span>
                     <span className="block text-sm text-stone-500">{t.role.name}</span>

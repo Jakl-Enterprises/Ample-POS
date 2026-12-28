@@ -306,6 +306,19 @@ export const memberQuickLinks = pgTable(
   (t) => [primaryKey({ columns: [t.tenantId, t.userId] })],
 );
 
+/** Pages each person opened, counted per day (last 30 days), to rank their dashboard quick actions. */
+export const memberPageVisits = pgTable(
+  'member_page_visits',
+  {
+    tenantId: uuid('tenant_id').notNull(),
+    userId: uuid('user_id').notNull(),
+    path: text('path').notNull(),
+    day: date('day', { mode: 'string' }).notNull(),
+    visits: integer('visits').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.userId, t.path, t.day] })],
+);
+
 export const memberPins = pgTable(
   'member_pins',
   {

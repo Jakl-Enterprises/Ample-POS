@@ -41,7 +41,7 @@ export default async function ReceiptsPage({ params }: { params: Promise<{ tenan
   return (
     <div className="max-w-6xl space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Receipts</h1>
+        <h1 className="text-2xl font-semibold">Receipt Designer</h1>
         <p className="mt-1 max-w-2xl text-sm text-stone-600">
           Choose what your receipts show, change the words, and drag the blocks into the order you want. The preview updates as you go; printed, emailed and
           thermal-printer receipts all follow it once you save.

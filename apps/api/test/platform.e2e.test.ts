@@ -134,18 +134,16 @@ describe('modules', () => {
     expect(titles).toEqual(['Point of Sale', 'Inventory', 'Customers', 'Employees', 'Settings']);
     type Nav = { body: { sections: { title: string; items: { label: string; moduleId?: string }[] }[] } };
     const items = (title: string, nav: Nav) => nav.body.sections.find((s) => s.title === title)!.items.map((i) => i.label);
-    expect(items('Point of Sale', ownerNav)).toEqual(['Make a Sale', 'Sales', 'Sales history', 'Receipts', 'Registers', 'Gift cards']);
+    expect(items('Point of Sale', ownerNav)).toEqual(['Make a Sale', 'Sales', 'Sales history', 'Registers', 'Gift cards']);
     expect((ownerNav as { body: { sections: { items: { label: string; path: string }[] }[] } }).body.sections[0]!.items[0]!.path).toBe('/sales/register');
     expect(items('Inventory', ownerNav)[0]).toBe('Products');
     expect(items('Customers', ownerNav)).toEqual(['Customers']);
     expect(items('Employees', ownerNav)).toEqual(['Profiles', 'Roles', 'Clock in / out', 'Timecards', 'Schedule']);
     expect(items('Settings', ownerNav)).toEqual([
       'Business details',
-      'Modules',
       'Devices',
-      'Card payments',
+      'Receipt Designer',
       'Website sync',
-      'Billing',
       'Import & export',
       'API & webhooks',
       'Audit log',
@@ -155,6 +153,8 @@ describe('modules', () => {
       .flatMap((s) => s.items)
       .find((i) => i.label === 'Business details')!;
     expect(business.alsoActive).toEqual(['/locations']);
+    // Modules, Card payments and Subscription sit in the account menu instead, for whoever may manage them.
+    expect(ownerNav.body.account.map((i: { label: string }) => i.label)).toEqual(['Modules', 'Card payments', 'Subscription']);
     // Tool pages say which tool they belong to; the business's own pages don't.
     const all = (ownerNav as Nav).body.sections.flatMap((s) => s.items);
     expect(all.find((i) => i.label === 'Gift cards')!.moduleId).toBe('gift-cards');
@@ -169,6 +169,7 @@ describe('modules', () => {
     expect(items('Employees', staffNav)).toEqual(['Clock in / out', 'Schedule']);
     // Business details stays open to look at, as Locations was.
     expect(items('Settings', staffNav)).toEqual(['Business details']);
+    expect(staffNav.body.account).toEqual([]);
   });
 
   it('records module changes in the audit log and outbox', async () => {

@@ -5,6 +5,7 @@ import { GlobalSearch } from './global-search';
 import { Sidebar } from './sidebar';
 import { SubMenu } from './sub-menu';
 import { TopBar } from './top-bar';
+import { VisitTracker } from './visit-tracker';
 
 /**
  * A business's frame: the top bar with its menus, the open menu's sub-menu row, the person's own quick links
@@ -15,10 +16,12 @@ export function HubShell({
   tenantId,
   base,
   businessName,
+  logoSrc,
   menus,
   quickLinks,
   pages,
   person,
+  accountLinks,
   admin,
   sidebarCollapsed,
   readOnly,
@@ -27,10 +30,12 @@ export function HubShell({
   tenantId: string;
   base: string;
   businessName: string;
+  logoSrc: string | null;
   menus: TopMenu[];
   quickLinks: MenuPage[];
   pages: MenuPage[];
   person: { name: string; role: string };
+  accountLinks: { label: string; href: string }[];
   admin: boolean;
   sidebarCollapsed: boolean;
   readOnly: boolean;
@@ -40,7 +45,9 @@ export function HubShell({
   return (
     // The bars stay put and each side scrolls on its own, so the sidebar's buttons are always in reach.
     <div className="flex h-dvh flex-col bg-stone-100/70">
-      <TopBar base={base} businessName={businessName} menus={menus} person={person} clockHref={clock?.href ?? null} admin={admin} signOut={signOut} />
+      {/* The read-only support view isn't the person's own use, so it isn't counted. */}
+      {!readOnly && <VisitTracker tenantId={tenantId} base={base} />}
+      <TopBar base={base} businessName={businessName} logoSrc={logoSrc} menus={menus} person={person} clockHref={clock?.href ?? null} accountLinks={accountLinks} admin={admin} signOut={signOut} />
       <SubMenu base={base} menus={menus} />
       <div className="flex min-h-0 flex-1">
         <Sidebar

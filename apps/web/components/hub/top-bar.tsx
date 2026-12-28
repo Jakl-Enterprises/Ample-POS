@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { BusinessMark } from '../business-mark';
 import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { Icon } from '@/components/icons';
@@ -10,15 +11,19 @@ import { useActive } from './active';
 export interface TopBarProps {
   base: string;
   businessName: string;
+  /** The uploaded logo (member-only route), or null to show the first letter. */
+  logoSrc: string | null;
   menus: TopMenu[];
   person: { name: string; role: string };
   clockHref: string | null;
+  /** Business settings kept in the account menu (Modules, Card payments, Subscription), for whoever may manage them. */
+  accountLinks: { label: string; href: string }[];
   admin: boolean;
   signOut: () => Promise<void>;
 }
 
 /** The bar across the top: the business, the main menus, Clock In/Out and the signed-in person. */
-export function TopBar({ base, businessName, menus, person, clockHref, admin, signOut }: TopBarProps) {
+export function TopBar({ base, businessName, logoSrc, menus, person, clockHref, accountLinks, admin, signOut }: TopBarProps) {
   const { onDashboard, menu: current } = useActive(base, menus);
   const [open, setOpen] = useState(false);
   const path = usePathname();
@@ -31,9 +36,11 @@ export function TopBar({ base, businessName, menus, person, clockHref, admin, si
     <header className="relative z-30 shrink-0 border-b border-stone-200 bg-white">
       <div className="flex h-16 items-center gap-3 px-3 sm:px-4">
         <Link href={base} className="flex min-w-0 shrink-0 items-center gap-2.5" aria-label={`${businessName} dashboard`}>
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-navy text-sm font-bold text-white uppercase">
-            {businessName.slice(0, 1)}
-          </span>
+          <BusinessMark
+            name={businessName}
+            src={logoSrc}
+            className={`h-9 w-9 shrink-0 rounded-lg text-sm ${logoSrc ? 'border border-stone-200' : 'bg-navy text-white'}`}
+          />
           <span className="hidden min-w-0 sm:block">
             <span className="block max-w-[11rem] truncate text-sm font-bold text-navy">{businessName}</span>
             <span className="block text-[10px] font-semibold tracking-wider text-brand uppercase">Ample POS</span>
@@ -58,7 +65,7 @@ export function TopBar({ base, businessName, menus, person, clockHref, admin, si
               Clock In/Out
             </Link>
           )}
-          <AccountMenu base={base} person={person} admin={admin} signOut={signOut} clockHref={clockHref} />
+          <AccountMenu base={base} person={person} admin={admin} signOut={signOut} clockHref={clockHref} accountLinks={accountLinks} />
           <button
             type="button"
             className="rounded-lg border border-stone-200 p-2 text-stone-700 lg:hidden"
@@ -95,7 +102,7 @@ export function TopBar({ base, businessName, menus, person, clockHref, admin, si
   );
 }
 
-function AccountMenu({ base, person, admin, signOut, clockHref }: Pick<TopBarProps, 'base' | 'person' | 'admin' | 'signOut' | 'clockHref'>) {
+function AccountMenu({ base, person, admin, signOut, clockHref, accountLinks }: Pick<TopBarProps, 'base' | 'person' | 'admin' | 'signOut' | 'clockHref' | 'accountLinks'>) {
   const ref = useRef<HTMLDetailsElement>(null);
   const path = usePathname();
   useEffect(() => {
@@ -129,6 +136,15 @@ function AccountMenu({ base, person, admin, signOut, clockHref }: Pick<TopBarPro
         <a href="/account" className={item}>
           Your account
         </a>
+        {accountLinks.length > 0 && (
+          <div className="my-1 border-y border-stone-100 py-1">
+            {accountLinks.map((l) => (
+              <a key={l.href} href={l.href} className={item}>
+                {l.label}
+              </a>
+            ))}
+          </div>
+        )}
         <a href="/businesses" className={item}>
           Switch business
         </a>

@@ -12,7 +12,7 @@ export default async function BusinessPage({ params }: { params: Promise<{ tenan
   const perms = current.membership.permissions;
   const base = `/b/${tenantId}`;
   const steps = [
-    { href: `${base}/billing`, label: 'Billing', what: 'Your Ample POS plan and payment.', show: can(perms, 'billing.manage') },
+    { href: `${base}/billing`, label: 'Subscription', what: 'Your Ample POS plan and payment.', show: can(perms, 'billing.manage') },
     {
       href: `${base}/import`,
       label: 'Import & export',
