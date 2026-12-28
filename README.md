@@ -442,6 +442,9 @@ stock as before.
   hardware scanner) or search by name to build the cart. *Charge* creates the
   sale on the server, which prices it (tax, rounding); payment can be cash,
   card, or both. Closing the register compares counted cash with expected.
+- **More.** The *More* button opens a menu screen: Held sales and Return;
+  Update products, Print tags and Receive a delivery; Card reader and Close
+  register (each shown only when the person may use it).
 - **Retries are safe.** The sale id and each payment id are made on the
   register, so a retried request after a dropped connection returns the same
   sale or payment instead of a second one. A declined card keeps its payment

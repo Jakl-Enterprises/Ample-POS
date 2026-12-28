@@ -1,6 +1,5 @@
 import { parseReceiptBarcode } from '@pos/receipts';
-import { formatMoney, parseMoney, priceCart, Receiving, type CatalogVariant, type CustomerPricing } from '@pos/sync';
-import { randomUUID } from 'expo-crypto';
+import { formatMoney, parseMoney, priceCart, type CatalogVariant, type CustomerPricing } from '@pos/sync';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { router, Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -93,12 +92,7 @@ function confirmLeave(onConfirm: () => void) {
 }
 
 function Sell() {
-  const { catalog, cart, setCart, checkout, register, saleId, terminal, refreshCatalog, customersOn, customer, canRefund, buttons } = useRegister();
-  const { api } = useSession();
-  const [canReceive, setCanReceive] = useState(false);
-  useEffect(() => {
-    void new Receiving(api, randomUUID).available().then(setCanReceive, () => setCanReceive(false));
-  }, [api]);
+  const { catalog, cart, setCart, checkout, register, saleId, terminal, customersOn, customer, canRefund, buttons } = useRegister();
   const reader = useTerminal();
   const [permission, requestPermission] = useCameraPermissions();
   const [camera, setCamera] = useState(false);
@@ -231,7 +225,7 @@ function Sell() {
       <Stack.Screen
         options={{
           headerRight: () => (
-            <Pressable onPress={() => menu(refreshCatalog, canReceive, canRefund)} hitSlop={12}>
+            <Pressable onPress={() => router.push('/register/menu')} hitSlop={12} accessibilityRole="button">
               <Text style={{ color: colors.brand, fontSize: 16 }}>More</Text>
             </Pressable>
           ),
@@ -405,23 +399,4 @@ function Sell() {
       </View>
     </View>
   );
-}
-
-function menu(refreshCatalog: () => Promise<void>, canReceive: boolean, canRefund: boolean) {
-  Alert.alert('Register', undefined, [
-    ...(canRefund ? [{ text: 'Return', onPress: () => router.push('/register/return') }] : []),
-    { text: 'Card reader', onPress: () => router.push('/register/reader') },
-    {
-      text: 'Update products',
-      onPress: () =>
-        void refreshCatalog().then(
-          () => Alert.alert('Products updated'),
-          (err: Error) => Alert.alert('Could not update products', err.message),
-        ),
-    },
-    ...(canReceive ? [{ text: 'Receive a delivery', onPress: () => router.push('/receiving') }] : []),
-    { text: 'Print tags', onPress: () => router.push('/tags') },
-    { text: 'Close register', onPress: () => router.push('/register/close') },
-    { text: 'Cancel', style: 'cancel' },
-  ]);
 }
