@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, useTransition, type FormEvent } from 'react';
+import { parseReceiptBarcode } from '@pos/receipts';
+import { useEffect, useState, useTransition, type FormEvent } from 'react';
 import { PAYMENT_METHOD_LABELS, type Sale } from '@/lib/types';
 import { findReceipt } from '../../sales-actions';
 import { RefundForm } from '../[saleId]/refund-form';
@@ -9,6 +10,8 @@ import { RefundForm } from '../[saleId]/refund-form';
 interface Props {
   tenantId: string;
   money: (minor: number) => string;
+  /** A receipt barcode scanned at the register: look that receipt up. */
+  scan?: { receipt: number; at: number } | null;
   onClose: () => void;
 }
 
@@ -17,7 +20,7 @@ interface Props {
  * what comes back, and refund it to how it was paid (cash from this register,
  * cards back to the card, Interac debit on the reader).
  */
-export function ReturnPanel({ tenantId, money, onClose }: Props) {
+export function ReturnPanel({ tenantId, money, scan, onClose }: Props) {
   const [receipt, setReceipt] = useState('');
   const [sale, setSale] = useState<Sale | null>(null);
   const [error, setError] = useState('');
@@ -39,10 +42,19 @@ export function ReturnPanel({ tenantId, money, onClose }: Props) {
       }
     });
 
+  useEffect(() => {
+    if (!scan) return;
+    setReceipt(String(scan.receipt));
+    load(scan.receipt);
+    // Each scan (a new `at`) looks the receipt up again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scan?.at]);
+
   const find = (e: FormEvent) => {
     e.preventDefault();
-    const n = Number(receipt.trim().replace(/^#/, ''));
-    if (!Number.isInteger(n) || n < 1) return setError('Enter the receipt number, like 1042');
+    // A typed number, "#1042", or the barcode on the receipt scanned here.
+    const n = parseReceiptBarcode(receipt) ?? Number(receipt.trim().replace(/^#/, ''));
+    if (!Number.isInteger(n) || n < 1) return setError('Enter or scan the receipt number, like 1042');
     load(n);
   };
 
@@ -65,7 +77,7 @@ export function ReturnPanel({ tenantId, money, onClose }: Props) {
           inputMode="numeric"
           value={receipt}
           onChange={(e) => setReceipt(e.target.value)}
-          placeholder="Receipt number, like 1042"
+          placeholder="Scan the receipt, or type its number"
           aria-label="Receipt number"
           autoFocus
         />

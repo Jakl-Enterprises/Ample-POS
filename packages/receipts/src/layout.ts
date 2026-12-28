@@ -19,6 +19,7 @@ export const RECEIPT_BLOCK_TYPES = [
   'message',
   'website',
   'signature',
+  'barcode',
   'text',
   'divider',
 ] as const;
@@ -85,6 +86,10 @@ export const RECEIPT_BLOCK_INFO: Record<ReceiptBlockType, ReceiptBlockInfo> = {
     help: 'A line for the customer to sign.',
     text: { label: 'Caption under the line', placeholder: 'Customer signature', max: 100, fallback: 'Customer signature' },
   },
+  barcode: {
+    name: 'Receipt barcode',
+    help: 'The receipt number as a barcode: scan it at the register to start a return.',
+  },
   text: {
     name: 'Text',
     help: 'Any words you like.',
@@ -116,6 +121,7 @@ export function defaultReceiptLayout(old: { phone?: string; website?: string; fo
     ['customerNotes'],
     ['message', old.footer],
     ['website', old.website],
+    ['barcode'],
     ['signature'],
   ];
   let dividers = 0;
@@ -163,6 +169,8 @@ export function resolveReceiptLayout(settings: { layout?: unknown; phone?: strin
   for (const type of ['items', 'totals'] as const) {
     if (!seen.has(type)) out.push({ id: type, type });
   }
+  // Layouts saved before the receipt barcode existed get it at the end; hiding it is saved like any block.
+  if (!seen.has('barcode')) out.push({ id: 'barcode', type: 'barcode' });
   return out;
 }
 

@@ -11,7 +11,7 @@ import {
 import { useActionState, useEffect, useMemo, useState, type DragEvent } from 'react';
 import type { ActionState } from '@/lib/api';
 
-const ADDABLE: ReceiptBlockType[] = ['text', 'divider', 'signature', 'logo', 'businessName', 'location', 'address', 'phone', 'receiptInfo', 'payments', 'refunds', 'customerNotes', 'message', 'website'];
+const ADDABLE: ReceiptBlockType[] = ['text', 'divider', 'signature', 'logo', 'businessName', 'location', 'address', 'phone', 'receiptInfo', 'payments', 'refunds', 'customerNotes', 'message', 'website', 'barcode'];
 
 /**
  * The Receipts page's editor: every block of the receipt in order, each one

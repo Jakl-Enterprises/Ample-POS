@@ -3,6 +3,7 @@
  * tags in ZPL (Zebra), TSPL (TSC, Rollo...) or EPL. Pure functions that return
  * bytes or text; the register app sends them to the printer.
  */
+import { receiptBarcodeValue } from './barcode';
 import { formatReceiptMoney, receiptText, type Receipt } from './index';
 
 const ESC = 0x1b;
@@ -75,17 +76,49 @@ function decodeBase64(b64: string): number[] {
   return out;
 }
 
+const LOGO_MARKER = '\u0001logo\u0001';
+const BARCODE_MARKER = '\u0001barcode\u0001';
+
+/** The receipt's text split at the logo and barcode markers, in order: text pieces and the pictures between them. */
+function receiptPieces(r: Receipt, options: ReceiptPrintOptions, markers: { logo: boolean }): (string | 'logo' | 'barcode')[] {
+  const text = receiptText(r, columnsFor(options.paper), { ...(markers.logo ? { logoMarker: LOGO_MARKER } : {}), barcodeMarker: BARCODE_MARKER });
+  return text.split(new RegExp(`(${LOGO_MARKER}|${BARCODE_MARKER})\\n?`)).map((piece) => (piece === LOGO_MARKER ? 'logo' : piece === BARCODE_MARKER ? 'barcode' : piece));
+}
+
+/** The receipt barcode in ESC/POS: Code 128 set B, centred, the number printed under it. */
+export function escPosReceiptBarcode(receiptNumber: number): number[] {
+  const data = `{B${receiptBarcodeValue(receiptNumber)}`;
+  return [
+    ESC, 0x61, 1, // centre
+    GS, 0x68, 80, // height in dots
+    GS, 0x77, 2, // module width
+    GS, 0x48, 2, // number below the bars
+    GS, 0x6b, 73, data.length, ...Array.from(data, (c) => c.charCodeAt(0)), // GS k: Code 128
+    0x0a,
+    ESC, 0x61, 0, // back to left
+  ];
+}
+
+/** The receipt barcode in Star Line Mode: Code 128, centred, the number printed under it. */
+export function starReceiptBarcode(receiptNumber: number): number[] {
+  const data = receiptBarcodeValue(receiptNumber);
+  return [
+    ESC, 0x1d, 0x61, 1, // centre
+    ESC, 0x62, 6, 2, 2, 80, ...Array.from(data, (c) => c.charCodeAt(0)), 0x1e, // ESC b: Code 128, number below, module 2, 80 dots high
+    ESC, 0x1d, 0x61, 0, // back to left
+  ];
+}
+
 /** A receipt as ESC/POS: Epson and most receipt printers. Ends with a feed and a cut. */
 export function receiptEscPos(r: Receipt, options: ReceiptPrintOptions = {}): Uint8Array {
-  // The logo prints as a picture where the layout puts it (and not at all when it's hidden).
-  const marker = '\u0001logo\u0001';
-  const [before, after] = receiptText(r, columnsFor(options.paper), { logoMarker: marker }).split(new RegExp(`${marker}\\n?`));
+  // The logo and barcode print as pictures where the layout puts them (and not at all when hidden).
+  const pieces = receiptPieces(r, options, { logo: true }).map((p) =>
+    p === 'logo' ? (r.logo ? escPosLogo(r.logo) : []) : p === 'barcode' ? escPosReceiptBarcode(r.receiptNumber!) : toPrinterAscii(p),
+  );
   return bytes(
     [ESC, 0x40], // initialise
     options.openDrawer ? [ESC, 0x70, 0, 25, 250] : [],
-    toPrinterAscii(before ?? ''),
-    after !== undefined && r.logo ? escPosLogo(r.logo) : [],
-    toPrinterAscii(after ?? ''),
+    ...pieces,
     '\n\n\n\n',
     [GS, 0x56, 0x42, 0], // feed and partial cut
   );
@@ -93,11 +126,13 @@ export function receiptEscPos(r: Receipt, options: ReceiptPrintOptions = {}): Ui
 
 /** A receipt for Star printers in Star Line Mode. */
 export function receiptStar(r: Receipt, options: ReceiptPrintOptions = {}): Uint8Array {
-  const text = toPrinterAscii(receiptText(r, columnsFor(options.paper)));
+  const pieces = receiptPieces(r, options, { logo: false }).map((p) =>
+    p === 'barcode' ? starReceiptBarcode(r.receiptNumber!) : p === 'logo' ? [] : toPrinterAscii(p).replace(/\n/g, '\r\n'),
+  );
   return bytes(
     [ESC, 0x40],
     options.openDrawer ? [0x07] : [],
-    text.replace(/\n/g, '\r\n'),
+    ...pieces,
     '\r\n\r\n\r\n',
     [ESC, 0x64, 0x03], // feed and partial cut
   );

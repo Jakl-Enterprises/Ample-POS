@@ -4,6 +4,7 @@
  * The API builds the `Receipt`; these functions only lay it out.
  */
 
+import { code128Svg, receiptBarcodeValue } from './barcode';
 import { blockLabel, RECEIPT_BLOCK_INFO, resolveReceiptLayout, type ReceiptBlock, type ReceiptBlockType } from './layout';
 
 export * from './layout';
@@ -153,7 +154,7 @@ export function layoutOf(r: Receipt): ReceiptBlock[] {
 type Part = 'divider' | { html: string; text: (width: number) => string[] };
 
 /** Each shown block's content in order, with dividers only between content: none at the ends, none doubled. */
-function receiptParts(r: Receipt, options: { logoSrc?: string; logoMarker?: string }): Part[] {
+function receiptParts(r: Receipt, options: { logoSrc?: string; logoMarker?: string; barcodeMarker?: string }): Part[] {
   const layout = layoutOf(r);
   const p = receiptPieces(r, layout);
   const center = (width: number) => (s: string) => ' '.repeat(Math.max(0, Math.floor((width - s.length) / 2))) + s;
@@ -228,6 +229,17 @@ function receiptParts(r: Receipt, options: { logoSrc?: string; logoMarker?: stri
       case 'text':
         if (text && textLines(text).length) parts.push(lines(textLines(text)));
         break;
+      case 'barcode': {
+        // Only a completed, valid receipt can be brought back for a return.
+        if (r.receiptNumber === null || r.status === 'voided') break;
+        const value = receiptBarcodeValue(r.receiptNumber);
+        parts.push({
+          html: `<div class="barcode">${code128Svg(value)}<p class="c muted">${escape(value)}</p></div>`,
+          // Plain text can't draw bars; thermal printers ask for a marker where the barcode goes.
+          text: () => (options.barcodeMarker ? [options.barcodeMarker] : []),
+        });
+        break;
+      }
       case 'signature': {
         const caption = text ?? '';
         parts.push({
@@ -275,6 +287,8 @@ export function receiptHtml(r: Receipt, options: { title?: string; /** Where the
   .note td { color: #555; font-size: 12px; padding-left: 12px; }
   .strong td { font-weight: 700; font-size: 15px; padding-top: 3px; }
   .void { text-align: center; font-weight: 700; border: 2px solid #111; padding: 4px; margin: 6px 0; }
+  .barcode { margin: 10px auto 0; width: 62mm; max-width: 100%; }
+  .barcode svg { display: block; width: 100%; height: 12mm; }
   .sig { margin-top: 32px; }
   .sig-line { border-bottom: 1px solid #111; height: 1px; margin-bottom: 4px; }
 </style></head>
@@ -284,13 +298,23 @@ ${body}
 }
 
 /** The same receipt as plain text (email fallback and thermal printers), 40 columns wide by default. */
-export function receiptText(r: Receipt, width = 40, options: { /** A line put where the logo goes, for printers that print it as a picture. */ logoMarker?: string } = {}): string {
+export function receiptText(
+  r: Receipt,
+  width = 40,
+  options: {
+    /** A line put where the logo goes, for printers that print it as a picture. */
+    logoMarker?: string;
+    /** A line put where the receipt barcode goes, for printers that print barcodes. */
+    barcodeMarker?: string;
+  } = {},
+): string {
   const rule = '-'.repeat(width);
   return receiptParts(r, options)
     .flatMap((part) => (part === 'divider' ? [rule] : part.text(width)))
     .join('\n');
 }
 
+export * from './barcode';
 export * from './printing';
 
 /** "Wholesale prices · 10% customer discount" */

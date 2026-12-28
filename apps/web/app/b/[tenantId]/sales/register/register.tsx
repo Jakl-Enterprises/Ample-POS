@@ -31,6 +31,7 @@ import {
 } from '../../sales-actions';
 import { CustomerPicker } from '../customer-picker';
 import { HeldSalesPanel } from './held-sales';
+import { parseReceiptBarcode } from '@pos/receipts';
 import { ReturnPanel } from './return-panel';
 import { QuickKeysPanel } from './quick-keys';
 
@@ -100,6 +101,8 @@ export function Register({ tenantId, sessionId, currency, taxRateBps, canDiscoun
   const [held, setHeld] = useState<HeldSaleSummary[]>([]);
   const [showHeld, setShowHeld] = useState(false);
   const [showReturn, setShowReturn] = useState(false);
+  // A receipt barcode scanned into the search box: opens Return with that receipt.
+  const [returnScan, setReturnScan] = useState<{ receipt: number; at: number } | null>(null);
   const [holdLabel, setHoldLabel] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   // A resumed sale's payment on account, put back once the customer's balances have reloaded.
@@ -183,6 +186,15 @@ export function Register({ tenantId, sessionId, currency, taxRateBps, canDiscoun
 
   const search = (e: FormEvent) => {
     e.preventDefault();
+    const scanned = parseReceiptBarcode(query);
+    if (scanned !== null) {
+      setQuery('');
+      if (!canRefund) return setError(`That’s the barcode on receipt #${scanned}. Ask a manager to do the return.`);
+      setError('');
+      setShowReturn(true);
+      setReturnScan({ receipt: scanned, at: Date.now() });
+      return;
+    }
     run(
       () => findProducts(tenantId, query),
       (found) => {
@@ -653,7 +665,7 @@ export function Register({ tenantId, sessionId, currency, taxRateBps, canDiscoun
         )}
         {error && <p className="text-sm text-red-700">{error}</p>}
         {notice && <p className="text-sm text-teal-700">{notice}</p>}
-        {showReturn && <ReturnPanel tenantId={tenantId} money={money} onClose={() => setShowReturn(false)} />}
+        {showReturn && <ReturnPanel tenantId={tenantId} money={money} scan={returnScan} onClose={() => setShowReturn(false)} />}
         {showHeld && (
           <HeldSalesPanel
             held={held}
