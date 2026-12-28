@@ -68,8 +68,8 @@ describe('Holding and resuming sales', () => {
       label: 'Blue jacket guy',
       customer: { id: ana, name: 'Ana', email: expect.any(String), phone: null },
       items: [
-        { variantId: small.id, label: 'Shirt — Small', sku: small.sku, priceMinor: 2100, quantity: 2, discountMinor: 100 },
-        { variantId: sock.id, label: 'Socks', sku: sock.sku, priceMinor: 500, quantity: 1, discountMinor: 0 },
+        { key: small.id, variantId: small.id, label: 'Shirt — Small', sku: small.sku, priceMinor: 2100, quantity: 2, discountMinor: 100 },
+        { key: sock.id, variantId: sock.id, label: 'Socks', sku: sock.sku, priceMinor: 500, quantity: 1, discountMinor: 0 },
       ],
       giftCards: [{ amountMinor: 2500 }],
       accountPaymentMinor: 1000,
@@ -96,6 +96,53 @@ describe('Holding and resuming sales', () => {
 
     const audit = await adminSql()`select action from audit_log where target_id = ${held.id} order by created_at`;
     expect(audit.map((r) => r.action)).toEqual(['sale.held', 'sale.resumed']);
+  });
+
+  it('keeps typed prices and custom items, but only for a cashier allowed to use them', async () => {
+    const { owner, small, sock, annex, register } = await shop();
+    const lines = [
+      { variantId: small.id, quantity: 1, unitPriceMinor: 1500 },
+      { variantId: sock.id, quantity: 2, unitPriceMinor: 500 }, // the catalog price: not a change
+      { custom: { description: 'Hemming', unitPriceMinor: 1200, quantity: 3 } },
+    ];
+    const held = (await owner.post('/registers/held', { lines }).expect(201)).body;
+    expect(held.itemCount).toBe(6);
+
+    const cart = (await owner.post(`/registers/held/${held.id}/resume`).expect(201)).body;
+    expect(cart.dropped).toBe(0);
+    expect(cart.items).toEqual([
+      expect.objectContaining({ key: small.id, variantId: small.id, priceMinor: 2000, override: 1500, quantity: 1 }),
+      expect.not.objectContaining({ override: expect.anything() }),
+      { key: expect.stringMatching(/^custom:/), variantId: '', label: 'Hemming', sku: null, priceMinor: 1200, quantity: 3, discountMinor: 0, custom: true },
+    ]);
+    expect(cart.items[1]).toMatchObject({ key: sock.id, priceMinor: 500, quantity: 2 });
+
+    // Rung up as the register sends it, the sale keeps the typed price and the custom item.
+    const sale = (
+      await owner
+        .post('/sales', {
+          id: randomUUID(),
+          registerSessionId: register.id,
+          lines: [
+            { variantId: small.id, quantity: 1, unitPriceMinor: 1500 },
+            { variantId: sock.id, quantity: 2 },
+            { custom: { description: 'Hemming', unitPriceMinor: 1200, quantity: 3 } },
+          ],
+        })
+        .expect(201)
+    ).body;
+    expect(sale.totalMinor).toBe(1500 + 1000 + 3600);
+
+    // Staff (no pos.price_override) get catalog prices back, and the custom item is left out.
+    const staff = await owner.invite(await Client.signIn(app), 'staff');
+    await staff.post('/registers/sessions', { locationId: annex.id, openingFloatMinor: 0 }).expect(201);
+    const parked = (await staff.post('/registers/held', { lines }).expect(201)).body;
+    const theirs = (await staff.post(`/registers/held/${parked.id}/resume`).expect(201)).body;
+    expect(theirs.dropped).toBe(1);
+    expect(theirs.items.map((i: { label: string; priceMinor: number; override?: number }) => [i.label, i.priceMinor, i.override])).toEqual([
+      ['Shirt — Small', 2000, undefined],
+      ['Socks', 500, undefined],
+    ]);
   });
 
   it('drops items archived while parked, and discards a held sale', async () => {

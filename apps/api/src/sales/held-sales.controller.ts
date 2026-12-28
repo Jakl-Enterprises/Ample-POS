@@ -1,6 +1,7 @@
 import { Body, ConflictException, Controller, Delete, Get, HttpCode, NotFoundException, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import { schema } from '@pos/db';
 import { hasPermission } from '@pos/modules';
+import { randomUUID } from 'node:crypto';
 import { and, asc, count, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { Db } from '../core/database';
@@ -73,7 +74,7 @@ export class HeldSalesController {
     const [{ n } = { n: 0 }] = await this.db.tx.select({ n: count() }).from(h).where(eq(h.locationId, register.locationId));
     if (n >= HELD_SALES_LIMIT) throw new ConflictException(`This location already has ${HELD_SALES_LIMIT} held sales. Resume or discard some first.`);
 
-    const itemCount = body.lines.reduce((sum, l) => sum + ('variantId' in l ? l.quantity : 1), 0);
+    const itemCount = body.lines.reduce((sum, l) => sum + ('variantId' in l ? l.quantity : 'custom' in l ? l.custom.quantity : 1), 0);
     const [row] = await this.db.tx
       .insert(h)
       .values({
@@ -99,6 +100,8 @@ export class HeldSalesController {
 
     const customer = held.customerId ? await this.findCustomer(held.customerId) : null;
     const canDiscount = hasPermission(currentTenant().permissions, 'pos.discount');
+    // Typed prices and custom items come back only for a cashier who may use them; others get catalog prices.
+    const canOverride = hasPermission(currentTenant().permissions, 'pos.price_override');
     const variantIds = stored.flatMap((l) => ('variantId' in l ? [l.variantId] : []));
     const v = schema.productVariants;
     const p = schema.products;
@@ -122,13 +125,31 @@ export class HeldSalesController {
           dropped++;
           continue;
         }
+        const override = canOverride && line.unitPriceMinor !== undefined && line.unitPriceMinor !== s.priceMinor ? line.unitPriceMinor : undefined;
         items.push({
+          key: s.id,
           variantId: s.id,
           label: s.name === 'Default' ? s.product : `${s.product} — ${s.name}`,
           sku: s.sku,
           priceMinor: s.priceMinor,
           quantity: line.quantity,
           discountMinor: canDiscount ? line.discountMinor : 0,
+          ...(override !== undefined ? { override } : {}),
+        });
+      } else if ('custom' in line) {
+        if (!canOverride) {
+          dropped++;
+          continue;
+        }
+        items.push({
+          key: `custom:${randomUUID()}`,
+          variantId: '',
+          label: line.custom.description,
+          sku: null,
+          priceMinor: line.custom.unitPriceMinor,
+          quantity: line.custom.quantity,
+          discountMinor: canDiscount ? line.custom.discountMinor : 0,
+          custom: true,
         });
       } else if ('giftCard' in line) {
         giftCards.push(line.giftCard);

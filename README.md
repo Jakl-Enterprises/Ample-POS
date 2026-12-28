@@ -111,12 +111,23 @@ suppliers.
 - **Registers.** A cashier opens a register with a starting float (from the web
   hub, or on a paired register device). Closing it compares the cash counted
   with the float plus cash sales minus cash refunds and records the over/short.
+- **Custom items and price changes** (needs `pos.price_override`; Owner and
+  Manager have it). *Custom item* beside the search box rings up something
+  that isn't in the catalog: a description, price and quantity. It's taxed
+  like any item and never touches stock. *Change price* under a cart line sells a
+  catalog item at a price the cashier types (typing the catalog price back
+  undoes it). Both are recorded in the audit log (`sale.price_override`, with the
+  catalog price replaced), and the sale page shows "price changed from…".
+  Typed prices stay put if the customer changes; the customer's discount %
+  still applies.
 - **Holding sales.** *Hold sale* (under the cart, with an optional name such as
   "Blue jacket") parks the cart, its customer, gift cards and any payment on
   account, so the cashier can serve the next person. *Held sales (N)* beside the
   search box lists what's on hold at that location; any register open there can
-  *Resume* one into an empty cart (prices come from the catalog at that moment;
-  items archived meanwhile are left out and the register says so) or *Discard* it.
+  *Resume* one into an empty cart (prices come from the catalog at that moment,
+  except prices typed with *Change price*; items archived meanwhile, and custom
+  items for a cashier without `pos.price_override`, are left out and the register
+  says so) or *Discard* it.
   Resuming removes it at once, so two registers can't both take it. Up to 50 per
   location. Holding, resuming and discarding are in the audit log.
 - **Quick keys.** Under the search box, the web register shows tappable product

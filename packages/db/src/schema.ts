@@ -356,7 +356,7 @@ export const saleLines = pgTable('sale_lines', {
   tenantId: uuid('tenant_id').notNull(),
   saleId: uuid('sale_id').notNull(),
   position: integer('position').notNull(),
-  /** item: a product. gift_card: selling (or reloading) a gift card. account_payment: a payment on the customer's charge account. Neither has a product. */
+  /** item: a product, or a custom item (no variant). gift_card: selling (or reloading) a gift card. account_payment: a payment on the customer's charge account. Neither has a product. */
   kind: text('kind', { enum: ['item', 'gift_card', 'account_payment'] })
     .notNull()
     .default('item'),
@@ -371,6 +371,8 @@ export const saleLines = pgTable('sale_lines', {
   rewardMinor: money('reward_minor').notNull().default(0),
   /** The level (2-5) whose price was used; null for the regular price. */
   priceLevel: smallint('price_level'),
+  /** Set when the cashier changed the price: the catalog price it replaced. */
+  originalPriceMinor: money('original_price_minor'),
   /** The customer's discount % on this line; already part of discountMinor. */
   customerDiscountMinor: money('customer_discount_minor').notNull().default(0),
   taxMinor: money('tax_minor').notNull(),

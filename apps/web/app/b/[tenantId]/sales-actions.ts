@@ -60,17 +60,22 @@ export interface HeldSaleSummary {
 }
 
 export type HeldLine =
-  | { variantId: string; quantity: number; discountMinor: number }
+  | { variantId: string; quantity: number; discountMinor: number; unitPriceMinor?: number }
+  | { custom: { description: string; unitPriceMinor: number; quantity: number; discountMinor: number } }
   | { giftCard: { code?: string; amountMinor: number } }
   | { accountPayment: { amountMinor: number } };
 
 export interface ResumedSale {
   label: string | null;
   customer: { id: string; name: string; email: string | null; phone: string | null } | null;
-  items: (CatalogHit & { quantity: number; discountMinor: number })[];
+  /** key: the variant id, or custom:… for a custom item; override: a typed price for a catalog item. */
+  items: (CatalogHit & { key: string; quantity: number; discountMinor: number; custom?: boolean; override?: number })[];
   giftCards: { code?: string; amountMinor: number }[];
   accountPaymentMinor: number | null;
-  /** Items archived since the sale was held, or a payment on account whose customer is gone. */
+  /**
+   * Lines left out: items archived since the sale was held, custom items for a cashier without
+   * pos.price_override, or a payment on account whose customer is gone.
+   */
   dropped: number;
 }
 
@@ -118,11 +123,7 @@ export async function createSale(
   input: {
     id: string;
     registerSessionId: string;
-    lines: (
-      | { variantId: string; quantity: number; discountMinor: number }
-      | { giftCard: { code?: string; amountMinor: number } }
-      | { accountPayment: { amountMinor: number } }
-    )[];
+    lines: HeldLine[];
     customerId?: string | null;
   },
 ): Promise<Result<Sale>> {

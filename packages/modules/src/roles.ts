@@ -27,6 +27,7 @@ export const SYSTEM_ROLES: readonly SystemRoleTemplate[] = [
       'pos.sell',
       'pos.refund',
       'pos.discount',
+      'pos.price_override',
       'pos.register.manage',
       'pos.receipts.manage',
       'pos.history.read',

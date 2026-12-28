@@ -294,6 +294,8 @@ export interface SaleLine {
   customerDiscountMinor: number;
   /** The customer's price level used for this line; null for the regular price. */
   priceLevel: number | null;
+  /** Set when the cashier changed the price: the catalog price it replaced. */
+  originalPriceMinor: number | null;
   taxMinor: number;
   totalMinor: number;
   refundedQuantity: number;

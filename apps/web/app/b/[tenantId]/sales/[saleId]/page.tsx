@@ -45,6 +45,12 @@ export default async function SalePage({ params }: { params: Promise<{ tenantId:
               <tr key={l.id} className="border-t border-stone-100 first:border-0">
                 <td className="py-1.5">
                   {l.quantity} × {l.description}
+                  {l.originalPriceMinor !== null && (
+                    <span className="ml-2 text-xs text-amber-800">
+                      price changed to {money(l.unitPriceMinor)} from {money(l.originalPriceMinor)}
+                    </span>
+                  )}
+                  {l.kind === 'item' && !l.variantId && <span className="ml-2 text-xs text-stone-500">custom item</span>}
                   {l.discountMinor - l.rewardMinor > 0 && (
                     <span className="ml-2 text-xs text-stone-500">−{money(l.discountMinor - l.rewardMinor)} discount</span>
                   )}
