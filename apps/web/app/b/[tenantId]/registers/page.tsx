@@ -1,21 +1,48 @@
 import { api } from '@/lib/api';
 import { formatMoney } from '@/lib/money';
 import { formatDateTime, zoneFinder } from '@/lib/time';
-import type { CurrentTenant, Location, RegisterSummary } from '@/lib/types';
+import { can, type CurrentTenant, type Location, type RegisterSummary } from '@/lib/types';
+import { closedParam, RegisterPanel } from '../register-panel';
 
-export default async function RegistersPage({ params }: { params: Promise<{ tenantId: string }> }) {
+export default async function RegistersPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ tenantId: string }>;
+  searchParams: Promise<{ closed?: string }>;
+}) {
   const { tenantId } = await params;
+  const closedId = closedParam((await searchParams).closed);
   const [current, sessions, locations] = await Promise.all([
     api<CurrentTenant>('/tenant', { tenantId }),
     api<RegisterSummary[]>('/registers/sessions?limit=100', { tenantId }),
     api<Location[]>('/locations?includeArchived=true', { tenantId }),
   ]);
+  // Your own register (the one this sign-in opened on the web), to go to or close from here too.
+  // It needs pos.sell; without it this page is the shift list alone.
+  const sells = can(current.membership.permissions, 'pos.sell');
+  const [own, closedSession] = sells
+    ? await Promise.all([
+        api<{ session: RegisterSummary | null }>('/registers/sessions/current', { tenantId }),
+        closedId ? api<RegisterSummary>(`/registers/sessions/${closedId}`, { tenantId }).catch(() => null) : null,
+      ])
+    : [null, null];
   const zoneOf = zoneFinder(locations);
   const money = (n: number | null) => (n === null ? '—' : formatMoney(n, current.tenant.currency));
 
   return (
     <div className="max-w-6xl space-y-6">
       <h1 className="text-2xl font-semibold">Registers</h1>
+      {sells && (
+        <RegisterPanel
+          tenantId={tenantId}
+          currency={current.tenant.currency}
+          session={own?.session ?? null}
+          closedSession={closedSession}
+          locations={locations.filter((l) => !l.archivedAt)}
+          returnTo="registers"
+        />
+      )}
       <p className="text-sm text-stone-600">Each row is one shift. Expected cash is the starting float plus cash sales minus cash refunds.</p>
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">

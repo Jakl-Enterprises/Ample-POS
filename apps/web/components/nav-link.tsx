@@ -8,11 +8,14 @@ interface Target {
   href: string;
   exact?: boolean;
   also?: string[];
+  /** Pages below `href` that have their own link, so this one isn't also lit there. */
+  except?: string[];
 }
 
 /** Whether a menu item is the page you're on (or one below it, unless `exact`), or one of its `also` pages. */
-function isActive(path: string, { href, exact, also }: Target): boolean {
+function isActive(path: string, { href, exact, also, except }: Target): boolean {
   const under = (h: string) => path === h || path.startsWith(`${h}/`);
+  if ((except ?? []).some(under)) return false;
   return (exact ? path === href : under(href)) || (also ?? []).some(under);
 }
 

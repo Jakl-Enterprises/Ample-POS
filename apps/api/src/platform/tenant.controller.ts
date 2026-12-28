@@ -58,6 +58,7 @@ type NavGroup = (typeof NAV_GROUPS)[number];
 
 /** Where each tool page goes, by path. */
 const TOOL_PAGE_GROUP: Record<string, NavGroup> = {
+  '/sales/register': 'Point of Sale',
   '/sales': 'Point of Sale',
   '/sales-history': 'Point of Sale',
   '/catalog': 'Inventory',
@@ -97,6 +98,8 @@ const BUSINESS_PAGES: { group: NavGroup; label: string; path: string; permission
 
 /** Page order within a group, where it matters; pages not listed keep their order after these. */
 const GROUP_ORDER: Partial<Record<NavGroup, string[]>> = {
+  // Ringing up a sale first.
+  'Point of Sale': ['/sales/register', '/sales', '/sales-history', '/receipts'],
   // The people and what they may do first, then their hours and tasks.
   Team: ['/team', '/roles', '/clock', '/timecards', '/schedule', '/tasks'],
   // The business's own setup first, then tool settings, then billing and data, then the record of who did what.
