@@ -16,6 +16,7 @@ export function RegisterPanel({
   closedSession,
   locations,
   returnTo,
+  canClose,
 }: {
   tenantId: string;
   currency: string;
@@ -25,6 +26,8 @@ export function RegisterPanel({
   /** Open locations, for opening a register. */
   locations: Location[];
   returnTo: CloseReturn;
+  /** Managers close registers (pos.register.manage); cashiers leave theirs open for one. */
+  canClose: boolean;
 }) {
   const money = (n: number) => formatMoney(n, currency);
   return (
@@ -55,10 +58,14 @@ export function RegisterPanel({
             <Link href={`/b/${tenantId}/sales/register`} className="btn">
               Go to register
             </Link>
-            <ActionForm action={closeRegister.bind(null, tenantId, session.id, returnTo)} className="flex flex-wrap gap-2">
-              <input name="counted" inputMode="decimal" placeholder="Cash counted" required aria-label="Cash counted" className="input w-36" />
-              <button className="btn-secondary">Close register</button>
-            </ActionForm>
+            {canClose ? (
+              <ActionForm action={closeRegister.bind(null, tenantId, session.id, returnTo)} className="flex flex-wrap gap-2">
+                <input name="counted" inputMode="decimal" placeholder="Cash counted" required aria-label="Cash counted" className="input w-36" />
+                <button className="btn-secondary">Close register</button>
+              </ActionForm>
+            ) : (
+              <p className="self-center text-sm text-stone-500">A manager closes this register.</p>
+            )}
           </div>
         </section>
       ) : (

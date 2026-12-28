@@ -232,7 +232,8 @@ describe('registers', () => {
     other.deviceCredential = reg.credential;
     await other.post('/sales', { id: randomUUID(), registerSessionId: till.id, lines: [{ variantId: mug.id, quantity: 1 }] }).expect(201);
     await owner.post('/sales', { id: randomUUID(), registerSessionId: till.id, lines: [{ variantId: mug.id, quantity: 1 }] }).expect(403);
-    // Managers can close any register.
+    // Cashiers can't close a register, even their own; managers can close any.
+    await cashier.post(`/registers/sessions/${till.id}/close`, { countedCashMinor: 5000 }).expect(403);
     await owner.post(`/registers/sessions/${till.id}/close`, { countedCashMinor: 5000 }).expect(201);
   });
 });

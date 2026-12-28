@@ -212,9 +212,7 @@ export class SalesService {
   async closeRegister(id: string, countedCashMinor: number) {
     const session = await this.lockSession(id);
     if (session.status !== 'open') throw new ConflictException('This register is already closed');
-    if (!this.canUseSession(session) && !hasPermission(currentTenant().permissions, 'pos.register.manage')) {
-      throw new ForbiddenException('Only the cashier who opened this register, or a manager, can close it');
-    }
+    if (!hasPermission(currentTenant().permissions, 'pos.register.manage')) throw new ForbiddenException('Only a manager can close a register');
     const unfinished = await this.db.tx
       // Written as sales.id: Drizzle leaves columns unqualified in a single-table select list,
       // which would make "id" resolve to the subquery's own payments.id.

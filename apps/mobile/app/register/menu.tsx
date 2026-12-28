@@ -27,12 +27,20 @@ export default function RegisterMenu() {
   const { api, session, switchUser: endSignIn } = useSession();
   const sync = useSync();
   const [canReceive, setCanReceive] = useState(false);
+  const [canClose, setCanClose] = useState(false);
   const [updating, setUpdating] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
     void new Receiving(api, randomUUID).available().then(setCanReceive, () => setCanReceive(false));
   }, [api]);
+  // Only managers close registers; the server refuses anyone else.
+  useEffect(() => {
+    void api.get<{ membership: { permissions: string[] } }>('/tenant').then(
+      (t) => setCanClose(t.membership.permissions.some((p) => p === '*' || p === 'pos.register.manage')),
+      () => setCanClose(false),
+    );
+  }, [api, session.token]);
 
   const go = (href: Href) => () => router.push(href);
   const update = async () => {
@@ -78,7 +86,7 @@ export default function RegisterMenu() {
           onPress: () => void switchUser(sync, endSignIn),
         },
         { label: 'Card reader', hint: 'Connect or change the card reader', onPress: go('/register/reader') },
-        { label: 'Close register', hint: 'Count the drawer and end the shift', onPress: go('/register/close'), danger: true },
+        ...(canClose ? [{ label: 'Close register', hint: 'Count the drawer and end the shift', onPress: go('/register/close'), danger: true }] : []),
       ],
     },
   ];

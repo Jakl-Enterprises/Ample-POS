@@ -23,6 +23,7 @@ export default async function RegistersPage({
   // Your own register (the one this sign-in opened on the web), to go to or close from here too.
   // It needs pos.sell; without it this page is the shift list alone.
   const sells = can(current.membership.permissions, 'pos.sell');
+  const manages = can(current.membership.permissions, 'pos.register.manage');
   const [own, closedSession] = sells
     ? await Promise.all([
         api<{ session: RegisterSummary | null }>('/registers/sessions/current', { tenantId }),
@@ -43,11 +44,11 @@ export default async function RegistersPage({
           closedSession={closedSession}
           locations={locations.filter((l) => !l.archivedAt)}
           returnTo="registers"
+          canClose={manages}
         />
       )}
       <p className="text-sm text-stone-600">
-        Each row is one shift. Expected cash is the starting float plus cash transactions minus cash refunds. Close each open register with the cash
-        counted in its drawer.
+        Each row is one shift. Expected cash is the starting float plus cash transactions minus cash refunds. {manages ? 'Close each open register with the cash counted in its drawer.' : 'A manager closes each register with the cash counted in its drawer.'}
       </p>
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">
@@ -73,7 +74,7 @@ export default async function RegistersPage({
                   {s.deviceId ? '' : <span className="ml-1 text-xs text-stone-400">(web)</span>}
                 </td>
                 <td>
-                  {s.status === 'open' && s.id !== own?.session?.id ? (
+                  {manages && s.status === 'open' && s.id !== own?.session?.id ? (
                     <ActionForm action={closeRegister.bind(null, tenantId, s.id, 'registers')} className="flex gap-1.5">
                       <input name="counted" inputMode="decimal" placeholder="Cash counted" required aria-label={`Cash counted at ${s.locationName}`} className="input w-28 py-1" />
                       <button className="btn-secondary py-1">Close</button>

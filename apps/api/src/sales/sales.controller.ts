@@ -129,7 +129,8 @@ export class RegistersController {
     return this.sales.registerSummary(id);
   }
 
-  @RequirePermission('pos.sell')
+  /** Only managers close registers (count the drawer and end the shift). */
+  @RequirePermission('pos.register.manage')
   @Post('sessions/:id/close')
   close(@Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(closeRegisterBody)) body: z.infer<typeof closeRegisterBody>) {
     return this.sales.closeRegister(id, body.countedCashMinor);
