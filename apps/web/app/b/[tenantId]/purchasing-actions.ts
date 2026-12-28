@@ -178,7 +178,7 @@ export async function receiveOrder(tenantId: string, orderId: string, receiptId:
       method: 'POST',
       body: { id: receiptId, lines, updateCosts: form.get('updateCosts') === 'on', note: text(form, 'note') || undefined },
     });
-    revalidatePath(`/b/${tenantId}/purchasing/${orderId}`);
+    revalidatePath(`/b/${tenantId}/purchasing`, 'layout');
     return { ok: `Received ${lines.reduce((n, l) => n + l.quantity, 0)} units into stock` };
   });
 }
@@ -186,7 +186,7 @@ export async function receiveOrder(tenantId: string, orderId: string, receiptId:
 export async function finishOrder(tenantId: string, orderId: string, action: 'close' | 'cancel'): Promise<Result<PurchaseOrder>> {
   return call(async () => {
     const order = await api<PurchaseOrder>(`/purchase-orders/${orderId}/${action}`, { tenantId, method: 'POST' });
-    revalidatePath(`/b/${tenantId}/purchasing/${orderId}`);
+    revalidatePath(`/b/${tenantId}/purchasing`, 'layout');
     return order;
   });
 }

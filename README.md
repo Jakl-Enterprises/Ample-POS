@@ -82,7 +82,7 @@ event names (`/sales`, `sale.completed`) are unchanged.
 
 ## The editing panel
 
-Products, Customers and Team open a row in a panel on the right instead of
+Products, Customers, Team, Suppliers and Purchase orders open a row in a panel on the right instead of
 leaving the list: the address gets `?open=<id>` (so a reload or a shared link
 reopens it, and the list's search and filters stay), the row is highlighted,
 and Close or Escape goes back to the list. On a phone or tablet the panel fills
@@ -92,11 +92,16 @@ the screen. Search results for items and customers open them this way.
   variant's name, SKU, price, cost, barcodes and status; add a variant.
 - **Customer**: visits, spending and balances; name, email, phone and note.
 - **Team member**: role and status, a new starting PIN, or a password reset link.
+- **Supplier**: name, contact, email, phone and notes; archive or restore; their
+  latest orders, which open in the purchase order panel.
+- **Purchase order**: what was ordered and received, receiving a delivery into
+  stock, closing a short order or canceling, and past deliveries. A draft is
+  edited and placed on its full page, which has room for the item search.
 
 Saving uses the same server actions and permissions as before (the API checks
 them); without the permission the panel is read-only. The full pages are still
 there (*Open full page*) for price levels, suppliers, reorder points, store
-credit, pricing, loyalty and history. Suppliers and purchase orders come next.
+credit, pricing, loyalty and history.
 
 ## The dashboard
 
