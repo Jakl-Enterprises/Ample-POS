@@ -59,3 +59,19 @@ body {
     @apply tracking-tight text-navy;
   }
 }
+
+/* The editing panel slides in from the right; still for people who ask for less motion. */
+@keyframes side-panel-in {
+  from {
+    transform: translateX(1.5rem);
+    opacity: 0;
+  }
+}
+.side-panel {
+  animation: side-panel-in 180ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .side-panel {
+    animation: none;
+  }
+}

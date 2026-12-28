@@ -80,6 +80,24 @@ pages, the dashboard's Transactions today card, reports and receipts history.
 "Sales tax" and "Point of Sale" keep their usual names. Code, API paths and
 event names (`/sales`, `sale.completed`) are unchanged.
 
+## The editing panel
+
+Products, Customers and Team open a row in a panel on the right instead of
+leaving the list: the address gets `?open=<id>` (so a reload or a shared link
+reopens it, and the list's search and filters stay), the row is highlighted,
+and Close or Escape goes back to the list. On a phone or tablet the panel fills
+the screen. Search results for items and customers open them this way.
+
+- **Item**: name, category, status, description, register button, and each
+  variant's name, SKU, price, cost, barcodes and status; add a variant.
+- **Customer**: visits, spending and balances; name, email, phone and note.
+- **Team member**: role and status, a new starting PIN, or a password reset link.
+
+Saving uses the same server actions and permissions as before (the API checks
+them); without the permission the panel is read-only. The full pages are still
+there (*Open full page*) for price levels, suppliers, reorder points, store
+credit, pricing, loyalty and history. Suppliers and purchase orders come next.
+
 ## The dashboard
 
 - **Cards for today** (`GET /dashboard/summary`): transactions (completed sales minus

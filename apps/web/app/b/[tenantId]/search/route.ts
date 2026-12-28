@@ -51,11 +51,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ tena
       id: p.id,
       title: v && p.variants.length > 1 ? `${p.name} — ${v.name}` : p.name,
       detail: [v?.sku, v ? money(v.priceMinor) : null].filter(Boolean).join(' · '),
-      href: `${base}/catalog/${p.id}`,
+      // Opens the item beside the product list, in the editing panel.
+      href: `${base}/catalog?open=${p.id}`,
     });
   }
   for (const c of customers ?? []) {
-    hits.push({ kind: 'customer', id: c.id, title: c.name, detail: [c.email, c.phone].filter(Boolean).join(' · '), href: `${base}/customers/${c.id}` });
+    hits.push({ kind: 'customer', id: c.id, title: c.name, detail: [c.email, c.phone].filter(Boolean).join(' · '), href: `${base}/customers?open=${c.id}` });
   }
   for (const r of (receipts?.rows ?? []).filter((r) => r.receipt === q)) {
     hits.push({
