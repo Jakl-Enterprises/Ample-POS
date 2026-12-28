@@ -25,6 +25,11 @@ export class Cart {
     return new Cart([]);
   }
 
+  /** A cart brought back from somewhere else, such as a held sale. */
+  static restore(lines: CartLine[], accountPaymentMinor: number | null = null): Cart {
+    return new Cart(lines, accountPaymentMinor && accountPaymentMinor > 0 ? accountPaymentMinor : null);
+  }
+
   /** Adds (or, with null, removes) a payment on the customer's charge account. */
   withAccountPayment(amountMinor: number | null): Cart {
     return new Cart(this.lines, amountMinor && amountMinor > 0 ? amountMinor : null);
@@ -326,6 +331,36 @@ export interface ServerReaderOptions {
   intervalMs?: number;
 }
 
+// Held sales ----------------------------------------------------------------------
+
+/** A cart parked at this register's location (`GET /registers/held`). */
+export interface HeldSale {
+  id: string;
+  label: string | null;
+  itemCount: number;
+  createdAt: string;
+  customerName: string | null;
+  heldBy: string | null;
+  /** What only the web register can ring up (e.g. "a custom item"), or null if this register can resume it. */
+  webOnly: string | null;
+}
+
+export interface ResumedSale {
+  cart: Cart;
+  customer: Customer | null;
+  label: string | null;
+  /** Lines the server left out: items archived since, or a payment on account whose customer is gone. */
+  dropped: number;
+}
+
+interface ResumeResponse {
+  label: string | null;
+  customer: Customer | null;
+  items: { variantId: string; label: string; priceMinor: number; quantity: number; custom?: boolean }[];
+  accountPaymentMinor: number | null;
+  dropped: number;
+}
+
 /**
  * Runs a sale from cart to paid. Every request carries an id made on the
  * register, so a retry after a dropped connection never creates a second sale
@@ -368,6 +403,40 @@ export class Checkout {
       ],
       ...(customerId ? { customerId } : {}),
     });
+  }
+
+  // Held sales ---------------------------------------------------------------------
+
+  /** Sales held at this register's location, oldest first. */
+  heldSales(): Promise<HeldSale[]> {
+    return this.api.get('/registers/held');
+  }
+
+  /** Parks the cart (and its customer) so the register can serve someone else. */
+  holdSale(cart: Cart, customerId: string | null, label?: string): Promise<{ id: string }> {
+    return this.api.post('/registers/held', {
+      ...(label?.trim() ? { label: label.trim() } : {}),
+      customerId,
+      lines: [
+        ...cart.lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity })),
+        ...(cart.accountPaymentMinor ? [{ accountPayment: { amountMinor: cart.accountPaymentMinor } }] : []),
+      ],
+    });
+  }
+
+  /**
+   * Takes a held sale off the list and returns its cart at today's prices. Only
+   * call it for a sale whose `webOnly` is null: this register has no custom
+   * items, gift cards, typed prices or line discounts.
+   */
+  async resumeHeldSale(id: string): Promise<ResumedSale> {
+    const res = await this.api.post<ResumeResponse>(`/registers/held/${id}/resume`, {});
+    const lines = res.items.filter((i) => !i.custom).map((i) => ({ variantId: i.variantId, label: i.label, unitMinor: i.priceMinor, quantity: i.quantity }));
+    return { cart: Cart.restore(lines, res.accountPaymentMinor), customer: res.customer, label: res.label, dropped: res.dropped };
+  }
+
+  async discardHeldSale(id: string): Promise<void> {
+    await this.api.request('DELETE', `/registers/held/${id}`);
   }
 
   // Customers ----------------------------------------------------------------------

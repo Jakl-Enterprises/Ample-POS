@@ -2,8 +2,8 @@ import { parseReceiptBarcode } from '@pos/receipts';
 import { formatMoney, parseMoney, priceCart, Receiving, type CatalogVariant, type CustomerPricing } from '@pos/sync';
 import { randomUUID } from 'expo-crypto';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { router, Stack } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { router, Stack, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, ScrollView, Text, TextInput, Vibration, View } from 'react-native';
 import { useRegister } from '@/register';
 import { RegisterButtons } from '@/register-buttons';
@@ -207,6 +207,21 @@ function Sell() {
     }
   };
 
+  // How many sales are on hold here, for the Held sales button; checked whenever the register comes back into view.
+  const [heldCount, setHeldCount] = useState<number | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      let live = true;
+      checkout.heldSales().then(
+        (list) => live && setHeldCount(list.length),
+        () => live && setHeldCount(null),
+      );
+      return () => {
+        live = false;
+      };
+    }, [checkout]),
+  );
+
   const results = query.trim() ? catalog.search(query) : [];
   const readerNote =
     terminal?.readers === 'sdk' && !reader.connected ? (reader.available ? 'No card reader connected' : 'Card readers need the Ample POS app build') : null;
@@ -376,6 +391,15 @@ function Sell() {
           <Text style={{ fontSize: 20, fontWeight: '600' }}>
             {formatMoney(priced.subtotalMinor - priced.customerDiscountMinor + (cart.accountPaymentMinor ?? 0))}
           </Text>
+        </View>
+        <View style={[styles.row, { gap: 8 }]}>
+          <Button
+            title={heldCount ? `Held sales (${heldCount})` : 'Held sales'}
+            variant="secondary"
+            onPress={() => router.push('/register/held')}
+            style={{ flex: 1, paddingVertical: 8 }}
+          />
+          <Button title="Hold sale" variant="secondary" onPress={() => router.push('/register/held')} disabled={cart.isEmpty} style={{ flex: 1, paddingVertical: 8 }} />
         </View>
         <Button title="Charge" onPress={charge} busy={charging} disabled={cart.isEmpty} />
       </View>

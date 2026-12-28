@@ -130,6 +130,10 @@ suppliers.
   says so) or *Discard* it.
   Resuming removes it at once, so two registers can't both take it. Up to 50 per
   location. Holding, resuming and discarding are in the audit log.
+  The tablet register holds and resumes too (*Hold sale* and *Held sales* under
+  the cart), sharing the same list. A held sale with a custom item, gift card,
+  changed price or line discount is marked *resume it on the web register*: the
+  tablet can't ring those up, so it never takes one off hold.
 - **Register buttons.** Under the search box, the web register shows buttons
   for the products the business chose, in the order it chose; there are no
   category tabs. People with `catalog.manage` (Owner and Manager) press *Edit
