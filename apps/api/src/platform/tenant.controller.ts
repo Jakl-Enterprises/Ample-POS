@@ -50,10 +50,11 @@ const receiptSettingsBody = z.object({
 });
 
 /**
- * The sidebar, grouped by job rather than by tool: the cashier's work first, then the back office, the team's hours, Misc, and Settings last.
+ * The top menus, grouped by job rather than by tool: selling first, then stock and receiving it, customers,
+ * the team, reports, Misc, and Settings last. Each menu's pages are its sub-menu row.
  * A tool's pages appear only while it is turned on, wherever they sit. A tool page not placed here lands in Misc, which is hidden while empty.
  */
-const NAV_GROUPS = ['Point of Sale', 'Inventory', 'Customers', 'End of Day', 'Reports', 'Team', 'Misc', 'Settings'] as const;
+const NAV_GROUPS = ['Point of Sale', 'Inventory', 'Receiving', 'Customers', 'Employees', 'Reports', 'Misc', 'Settings'] as const;
 type NavGroup = (typeof NAV_GROUPS)[number];
 
 /** Where each tool page goes, by path. */
@@ -61,23 +62,23 @@ const TOOL_PAGE_GROUP: Record<string, NavGroup> = {
   '/sales/register': 'Point of Sale',
   '/sales': 'Point of Sale',
   '/sales-history': 'Point of Sale',
+  '/receipts': 'Point of Sale',
+  // Closing out the day: the register shifts and their cash counts. Pages added here should need
+  // pos.register.manage ("Open, close and reconcile registers") like Registers does.
+  '/registers': 'Point of Sale',
+  '/gift-cards': 'Point of Sale',
   '/catalog': 'Inventory',
   '/inventory': 'Inventory',
   '/inventory/counts': 'Inventory',
-  '/purchasing': 'Inventory',
-  '/purchasing/suppliers': 'Inventory',
+  '/purchasing': 'Receiving',
+  '/purchasing/suppliers': 'Receiving',
   '/customers': 'Customers',
   '/loyalty': 'Customers',
-  '/gift-cards': 'Customers',
-  // Closing out the day: the register shifts and their cash counts. Pages added here should need
-  // pos.register.manage ("Open, close and reconcile registers") like Registers does.
-  '/registers': 'End of Day',
   '/payments': 'Settings',
   '/reports': 'Reports',
-  '/clock': 'Team',
-  '/timecards': 'Team',
-  '/schedule': 'Team',
-  '/receipts': 'Point of Sale',
+  '/clock': 'Employees',
+  '/timecards': 'Employees',
+  '/schedule': 'Employees',
   '/sync': 'Settings',
 };
 
@@ -88,8 +89,8 @@ const BUSINESS_PAGES: { group: NavGroup; label: string; path: string; permission
   { group: 'Settings', label: 'API & webhooks', path: '/developers', permission: 'api.manage' },
   // Everyone may look; only tenant.manage and locations.manage may change things. Locations & taxes is its second tab.
   { group: 'Settings', label: 'Business details', path: '/business', alsoActive: ['/locations'] },
-  { group: 'Team', label: 'Team', path: '/team', permission: 'members.read' },
-  { group: 'Team', label: 'Roles', path: '/roles', permission: 'roles.manage' },
+  { group: 'Employees', label: 'Profiles', path: '/team', permission: 'members.read' },
+  { group: 'Employees', label: 'Roles', path: '/roles', permission: 'roles.manage' },
   { group: 'Settings', label: 'Billing', path: '/billing', permission: 'billing.manage' },
   { group: 'Settings', label: 'Import & export', path: '/import', permission: 'data.manage' },
   { group: 'Settings', label: 'Audit log', path: '/audit', permission: 'audit.read' },
@@ -97,13 +98,25 @@ const BUSINESS_PAGES: { group: NavGroup; label: string; path: string; permission
 
 /** Page order within a group, where it matters; pages not listed keep their order after these. */
 const GROUP_ORDER: Partial<Record<NavGroup, string[]>> = {
-  // Ringing up a sale first.
-  'Point of Sale': ['/sales/register', '/sales', '/sales-history', '/receipts'],
+  // Ringing up a sale first; closing out the day after the sales.
+  'Point of Sale': ['/sales/register', '/sales', '/sales-history', '/receipts', '/registers', '/gift-cards'],
   // The people and what they may do first, then their hours.
-  Team: ['/team', '/roles', '/clock', '/timecards', '/schedule'],
+  Employees: ['/team', '/roles', '/clock', '/timecards', '/schedule'],
   // The business's own setup first, then tool settings, then billing and data, then the record of who did what.
   Settings: ['/business', '/tools', '/devices', '/payments', '/sync', '/billing', '/import', '/developers', '/audit'],
 };
+
+/** The dashboard, which every member has: '/' in quick links. */
+const HOME = '/';
+/** Quick links for someone who hasn't chosen their own: the dashboard, making a sale, and products. */
+const DEFAULT_QUICK_LINKS = [HOME, '/sales/register', '/catalog'];
+
+const quickLinksBody = z.object({
+  paths: z
+    .array(z.string().max(100))
+    .max(30, 'Choose at most 30 links')
+    .refine((paths) => new Set(paths).size === paths.length, 'Each link can be chosen once'),
+});
 
 @Controller()
 export class TenantController {
@@ -224,9 +237,51 @@ export class TenantController {
     return settings;
   }
 
-  /** Navigation for the admin hub: pages of enabled tools and of the business, grouped by job and filtered by permission. */
+  /** The menus for the admin hub: pages of enabled tools and of the business, grouped by job and filtered by permission. */
   @Get('navigation')
   async navigation() {
+    return { sections: await this.menu() };
+  }
+
+  /**
+   * This person's sidebar links here, in their order. Links to pages they can no longer open
+   * (a tool turned off, a permission taken away) drop out. `custom` is false until they choose.
+   */
+  @Get('quick-links')
+  async quickLinks() {
+    const allowed = await this.linkablePaths();
+    const [row] = await this.db.tx
+      .select({ paths: schema.memberQuickLinks.paths })
+      .from(schema.memberQuickLinks)
+      .where(eq(schema.memberQuickLinks.userId, currentUserId()));
+    return { paths: (row?.paths ?? DEFAULT_QUICK_LINKS).filter((p) => allowed.has(p)), custom: Boolean(row) };
+  }
+
+  /** Saves this person's sidebar links. Only pages in their menu (or the dashboard) can be chosen. */
+  @Put('quick-links')
+  async setQuickLinks(@Body(new ZodPipe(quickLinksBody)) body: z.infer<typeof quickLinksBody>) {
+    const allowed = await this.linkablePaths();
+    if (body.paths.some((p) => !allowed.has(p))) throw new BadRequestException('One of those links isn’t a page you can open here');
+    const row = { tenantId: currentTenant().tenantId, userId: currentUserId(), paths: body.paths, updatedAt: new Date() };
+    await this.db.tx
+      .insert(schema.memberQuickLinks)
+      .values(row)
+      .onConflictDoUpdate({ target: [schema.memberQuickLinks.tenantId, schema.memberQuickLinks.userId], set: { paths: row.paths, updatedAt: row.updatedAt } });
+    return { paths: body.paths, custom: true };
+  }
+
+  /** Back to the standard links. */
+  @Delete('quick-links')
+  @HttpCode(204)
+  async resetQuickLinks() {
+    await this.db.tx.delete(schema.memberQuickLinks).where(eq(schema.memberQuickLinks.userId, currentUserId()));
+  }
+
+  private async linkablePaths(): Promise<Set<string>> {
+    return new Set([HOME, ...(await this.menu()).flatMap((s) => s.items.map((i) => i.path))]);
+  }
+
+  private async menu() {
     const { permissions } = currentTenant();
     const enabled = await enabledModuleIds(this.db);
     const visible = (item: { permission?: string; anyOf?: readonly string[] }) =>
@@ -246,8 +301,6 @@ export class TenantController {
       const rank = (path: string) => (order.includes(path) ? order.indexOf(path) : order.length);
       groups.get(group)!.sort((a, b) => rank(a.path) - rank(b.path));
     }
-    return {
-      sections: NAV_GROUPS.map((title) => ({ title, items: groups.get(title)! })).filter((s) => s.items.length > 0),
-    };
+    return NAV_GROUPS.map((title) => ({ title, items: groups.get(title)! })).filter((s) => s.items.length > 0);
   }
 }

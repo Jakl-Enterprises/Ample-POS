@@ -1,7 +1,10 @@
 import Link from 'next/link';
+import { cookies } from 'next/headers';
 import type { ReactNode } from 'react';
-import { AccountLinks, AppShell } from '@/components/app-shell';
+import { HubShell } from '@/components/hub/hub-shell';
+import { SIDEBAR_COOKIE } from '@/components/hub/sidebar-cookie';
 import { api, ApiError } from '@/lib/api';
+import { linkablePages, topMenus } from '@/lib/menu';
 import { endSupportView } from '@/app/platform/actions';
 import { can, type CurrentTenant, type Me, type NavSection, type TenantBilling } from '@/lib/types';
 
@@ -10,11 +13,15 @@ export default async function TenantLayout({ children, params }: { children: Rea
   let current: CurrentTenant;
   let nav: { sections: NavSection[] };
   let me: Me;
+  let saved: { paths: string[] };
+  let platform: { admin: boolean };
   try {
-    [current, nav, me] = await Promise.all([
+    [current, nav, me, saved, platform] = await Promise.all([
       api<CurrentTenant>('/tenant', { tenantId }),
       api<{ sections: NavSection[] }>('/navigation', { tenantId }),
       api<Me>('/me'),
+      api<{ paths: string[] }>('/quick-links', { tenantId }),
+      api<{ admin: boolean }>('/platform/access'),
     ]);
   } catch (err) {
     // Suspended by Ample POS: say so instead of an error page.
@@ -33,34 +40,24 @@ export default async function TenantLayout({ children, params }: { children: Rea
   }
   const base = `/b/${tenantId}`;
 
-  const sections = [
-    { items: [{ href: base, label: 'Home', exact: true }] },
-    ...nav.sections.map((section) => ({
-      title: section.title,
-      items: section.items.map((item) => ({
-        href: `${base}${item.path}`,
-        label: item.label,
-        also: item.alsoActive?.map((p) => `${base}${p}`),
-      })),
-    })),
-  ];
+  const menus = topMenus(base, nav.sections);
+  const pages = linkablePages(base, menus);
+  const byPath = new Map(pages.map((p) => [p.path, p]));
+  const quickLinks = saved.paths.flatMap((path) => byPath.get(path) ?? []);
+  const role = current.support ? 'Support view' : (me.tenants.find((t) => t.id === tenantId)?.role.name ?? 'Team member');
 
   return (
-    <AppShell
-      title={current.tenant.name}
-      subtitle={current.support ? 'Support view' : current.membership.role.key === 'owner' ? 'Owner' : 'Team member'}
-      badge={current.billing?.standing === 'trial' ? 'Free trial' : undefined}
-      sections={sections}
-      footer={
-        <AccountLinks
-          email={me.user.email}
-          extra={
-            <Link href="/businesses" className="hover:text-stone-900">
-              Switch business
-            </Link>
-          }
-        />
-      }
+    <HubShell
+      tenantId={tenantId}
+      base={base}
+      businessName={current.tenant.name}
+      menus={menus}
+      quickLinks={quickLinks}
+      pages={pages}
+      person={{ name: me.user.displayName || me.user.email || 'You', role: current.billing?.standing === 'trial' ? `${role} · Free trial` : role }}
+      admin={platform.admin}
+      sidebarCollapsed={(await cookies()).get(SIDEBAR_COOKIE)?.value === 'collapsed'}
+      readOnly={Boolean(current.support)}
     >
       {current.support && (
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-violet-200 bg-violet-50 px-5 py-3 text-sm">
@@ -79,7 +76,7 @@ export default async function TenantLayout({ children, params }: { children: Rea
       )}
       {!current.support && <BillingBanner billing={current.billing} href={can(current.membership.permissions, 'billing.manage') ? `${base}/billing` : null} />}
       {children}
-    </AppShell>
+    </HubShell>
   );
 }
 

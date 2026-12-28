@@ -25,6 +25,7 @@ devices and an audit trail.
 | 9 | Loyalty rewards: points on spending, rewards at the register | **Done** |
 | 10 | Gift cards: sell, reload, pay with, refund | **Done** |
 | 11 | Purchase orders: suppliers, ordering, receiving into stock | **Done** |
+| 12 | New web hub layout: top menus, own quick links, global search (stage 1 of 3) | **Done** |
 
 Every tool has working screens, and businesses pay only for the tools they turn on.
 
@@ -38,6 +39,31 @@ packages/db      SQL migrations, Drizzle schema, migrator
 packages/modules Module registry, permissions catalog, built-in roles
 packages/sync    API client and offline sync engine shared by devices
 ```
+
+## The web hub's layout
+
+- **Top menus.** Dashboard, Point of Sale, Inventory, Receiving, Customers,
+  Employees, Reports and Settings, each showing only the pages a person's role
+  and the business's tools allow. The open menu's pages are a row of tabs under
+  the top bar; a page with parts of its own (Business details and Locations &
+  taxes) keeps its own tabs below that.
+- **Quick links.** The left sidebar holds each person's own links, in their
+  order. *Customize* opens a list to tick pages and drag them into order;
+  *Use the standard links* goes back to Dashboard, Make a Sale and Products.
+  The choice is saved to the person's account for that business
+  (`GET/PUT/DELETE /quick-links`), so it follows them to any computer; only
+  pages in their menus can be chosen, and links to pages they can no longer
+  open drop out. *Collapse* shrinks the sidebar to icons, remembered per browser.
+  Super admins also get *Admin Dashboard* there and in the account menu.
+- **Search.** The bar over every page finds items (name, SKU, barcode),
+  customers (name, email, phone), receipt numbers and gift cards, and lists the
+  matches to pick from. Each kind is fetched with the person's own sign-in, so
+  they only find what they could open anyway. A USB scanner types into it like
+  a keyboard; the scan button reads a barcode with the camera in browsers that
+  have a built-in barcode reader (such as Chrome on Android, Mac and
+  ChromeOS, but not on Windows) and says so elsewhere.
+- **Clock In/Out** sits in the top bar for anyone who can clock in. On phones
+  and tablets the menus fold into the menu button.
 
 ## How tenant isolation works
 
@@ -114,7 +140,7 @@ suppliers.
   hub, or on a paired register device). Closing it compares the cash counted
   with the float plus cash sales minus cash refunds and records the over/short.
   Your open web register (*Go to register*, *Cash counted*, *Close register*, or
-  the form to open one) is on both *Sales* and *End of Day → Registers*; closing
+  the form to open one) is on both *Sales* and *Point of Sale → Registers*; closing
   shows the over/short on the page you closed from. *Point of Sale → Make a
   Sale* goes straight to the register you have open on the web (one per person
   signed in), or to *Sales* to open one.
