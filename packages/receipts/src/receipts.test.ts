@@ -75,7 +75,7 @@ describe('receipts', () => {
     expect(text).toContain('Refund Nov 15, 2026, 9:00 AM (stale)');
   });
 
-  it('shows a loyalty reward as its own row and the customer’s points', () => {
+  it('shows a reward as its own row and the rewards earned', () => {
     // $12.00 of items, $5.00 reward, tax on the $7.00 left.
     const text = receiptText({
       ...receipt,
@@ -84,14 +84,17 @@ describe('receipts', () => {
       taxMinor: 70,
       totalMinor: 770,
       payments: [],
-      loyalty: { earned: 7, balance: 32 },
+      rewards: { earned: ['$5.00 off'], awayMinor: 3500 },
     });
     expect(text).toMatch(/Subtotal\s+\$12\.00/);
-    expect(text).toMatch(/Loyalty reward\s+−\$5\.00/);
+    expect(text).toMatch(/Reward\s+−\$5\.00/);
     expect(text).toMatch(/TOTAL\s+\$7\.70/);
     expect(text).toContain('You saved $5.25');
-    expect(text).toContain('You earned 7 points. Balance: 32 points');
-    expect(receiptText({ ...receipt, loyalty: { earned: 0, balance: 1 } })).toContain('Balance: 1 point');
+    expect(text).toContain('You earned a reward: $5.00 off a future visit');
+    expect(text).toContain('$35.00 more to your next reward');
+    const two = receiptText({ ...receipt, rewards: { earned: ['$5.00 off', '$5.00 off'], awayMinor: null } });
+    expect(two).toContain('You earned 2 rewards: $5.00 off, $5.00 off');
+    expect(two).not.toContain('more to your next reward');
   });
 
   it('puts a gift card’s code under its line', () => {

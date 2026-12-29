@@ -10,7 +10,8 @@ import {
   quickCashAmounts,
   returnableLines,
   returnAmount,
-  rewardsUsable,
+  rewardLabel,
+  rewardPreview,
   registerButtons,
   downloadRegisterButtons,
   type CardReader,
@@ -316,13 +317,16 @@ describe('Checkout customers', () => {
   });
 });
 
-describe('rewardsUsable', () => {
-  const loyalty = { pointsPerDollar: 1, rewardPoints: 100, rewardValueMinor: 500, balance: 350, earnedPoints: 0, rewardsAvailable: 3 };
-  it('is limited by points and by what the items are worth', () => {
-    expect(rewardsUsable({ subtotalMinor: 5000, discountMinor: 0, loyalty })).toBe(3);
-    expect(rewardsUsable({ subtotalMinor: 1200, discountMinor: 100, loyalty })).toBe(2);
-    expect(rewardsUsable({ subtotalMinor: 400, discountMinor: 0, loyalty })).toBe(0);
-    expect(rewardsUsable({ subtotalMinor: 5000, discountMinor: 0, loyalty: null })).toBe(0);
+describe('rewards', () => {
+  const dollars = { kind: 'amount' as const, amountMinor: 500, percentBps: null };
+  const percent = { kind: 'percent' as const, amountMinor: null, percentBps: 1000 };
+  it('words a reward and previews what it takes off, no more than the items', () => {
+    const money = (m: number) => `$${(m / 100).toFixed(2)}`;
+    expect(rewardLabel(dollars, money)).toBe('$5.00 off');
+    expect(rewardLabel(percent, money)).toBe('10% off');
+    expect(rewardPreview(dollars, { subtotalMinor: 1200, discountMinor: 100 })).toBe(500);
+    expect(rewardPreview(dollars, { subtotalMinor: 400, discountMinor: 0 })).toBe(400);
+    expect(rewardPreview(percent, { subtotalMinor: 1255, discountMinor: 0 })).toBe(125);
   });
   it('carries a payment on account through cart changes', () => {
     const cart = Cart.empty().withAccountPayment(5000);

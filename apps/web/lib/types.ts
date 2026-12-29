@@ -361,34 +361,80 @@ export interface Sale {
     chargeLimitMinor: number | null;
     accounts: { storeCreditMinor: number; chargeMinor: number };
   } | null;
+  /** Money off from the reward used on this sale, and which reward. */
   rewardMinor: number;
-  rewardPoints: number;
+  rewardId: string | null;
   /** The customer's price level and discount % the sale was priced with. */
   priceLevel: number | null;
   customerDiscountBps: number | null;
-  /** The customer's points; null without a customer or while Loyalty rewards is off. */
-  loyalty: (LoyaltyProgram & { balance: number; earnedPoints: number; rewardsAvailable: number }) | null;
+  /** The customer's rewards; null without a customer or while Loyalty rewards is off. */
+  rewards: SaleRewards | null;
 }
 
-export interface LoyaltyProgram {
-  pointsPerDollar: number;
-  rewardPoints: number;
-  rewardValueMinor: number;
+/** One of a customer's rewards: an amount or a percentage off a sale. */
+export interface Reward {
+  id: string;
+  kind: 'amount' | 'percent';
+  amountMinor: number | null;
+  /** 1000 = 10% off. */
+  percentBps: number | null;
+  source: 'earned' | 'converted' | 'manual';
+  note: string | null;
+  issuedAt: string;
+  availableAt: string;
+  expiresAt: string | null;
+  status: 'open' | 'redeemed' | 'void' | 'expired';
+  /** Can go on a sale now: open, not expired and past the program's hold. */
+  usable: boolean;
+  redeemedSaleId: string | null;
+  redeemedAt: string | null;
+  redeemedMinor: number | null;
 }
 
-export interface CustomerPoints {
-  balance: number;
-  rewardsAvailable: number;
-  program: LoyaltyProgram;
-  entries: {
-    id: string;
-    kind: 'earn' | 'redeem' | 'adjust';
-    points: number;
-    note: string | null;
-    saleId: string | null;
-    receiptNumber: number | null;
-    createdAt: string;
-  }[];
+export interface SaleRewards {
+  programOn: boolean;
+  member: boolean;
+  /** Ask the cashier whether the customer wants to join. */
+  promptEnroll: boolean;
+  /** Tell the cashier when this sale earns a reward. */
+  notifyEarned: boolean;
+  progressMinor: number;
+  thresholdMinor: number;
+  rewardKind: 'amount' | 'percent';
+  rewardAmountMinor: number;
+  rewardPercentBps: number;
+  openRewards: Reward[];
+  earned: Reward[];
+}
+
+export interface RewardSettings {
+  enabled: boolean;
+  thresholdMinor: number;
+  rewardKind: 'amount' | 'percent';
+  rewardAmountMinor: number;
+  rewardPercentBps: number;
+  /** Null: rewards never expire. */
+  expiryDays: number | null;
+  trackingStartsOn: string;
+  /** Null: no end date. */
+  trackingEndsOn: string | null;
+  overflow: 'carry' | 'one_carry' | 'reset';
+  autoEnroll: boolean;
+  promptEnroll: boolean;
+  notifyEarned: boolean;
+  holdDays: number;
+}
+
+export interface CustomerRewards {
+  programOn: boolean;
+  member: { enrolledAt: string; progressMinor: number } | null;
+  thresholdMinor: number;
+  rewards: Reward[];
+}
+
+/** A reward's value in words: "$5.00 off" or "10% off". */
+export function rewardLabel(r: Pick<Reward, 'kind' | 'amountMinor' | 'percentBps'>, money: (minor: number) => string): string {
+  return r.kind === 'amount' ? `${money(r.amountMinor ?? 0)} off` : `${(r.percentBps ?? 0) / 100}% off`;
 }
 
 export interface SaleSummary {

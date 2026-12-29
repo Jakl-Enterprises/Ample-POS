@@ -182,17 +182,31 @@ describe('importing from QuickBooks POS', () => {
     expect(await balance('EXIST0000001')).toMatchObject({ balanceMinor: 1000 });
     expect(existing.balanceMinor).toBe(1000);
 
-    // Points are matched to customers by email, phone or name.
+    // Points are matched to customers by email, phone or name, and become dollar rewards (100 points = $5).
     const ana = (await owner.post('/customers', { name: 'Ana Lopez', email: 'ana@example.com' }).expect(201)).body;
     const ben = (await owner.post('/customers', { name: 'Ben Ortiz', phone: '(312) 555-0199' }).expect(201)).body;
     const points = 'First Name,Last Name,EMail,Phone 1,Points\nAna,,ANA@example.com,,120\nBenjamin,,,312-555-0199,40\nCara,,,,10';
     const pl = (await owner.post('/imports', { kind: 'loyalty', source: 'qbpos', fileName: 'points.csv', csv: points }).expect(201)).body;
     expect(pl.counts).toMatchObject({ update: 2, error: 1 });
     await owner.post(`/imports/${pl.batch.id}/commit`).expect(200);
-    expect((await owner.get(`/loyalty/customers/${ana.id}`).expect(200)).body.balance).toBe(120);
-    expect((await owner.get(`/loyalty/customers/${ben.id}`).expect(200)).body.balance).toBe(40);
+    const rewardsOf = async (id: string) => (await owner.get(`/rewards/customers/${id}`).expect(200)).body;
+    const open = (r: { rewards: { status: string; amountMinor: number }[] }) => r.rewards.filter((x) => x.status === 'open').map((x) => x.amountMinor);
+    expect(open(await rewardsOf(ana.id))).toEqual([600]);
+    expect(open(await rewardsOf(ben.id))).toEqual([200]);
+    expect((await rewardsOf(ana.id)).member).not.toBeNull();
+    const recon = (await owner.get('/migration/reconciliation').expect(200)).body;
+    const pointsImport = recon.imports.find((i: { batchId?: string; id?: string }) => (i.batchId ?? i.id) === pl.batch.id);
+    // Cara's points have no customer, so the file says more than was issued.
+    expect(pointsImport.checks).toEqual(expect.arrayContaining([expect.objectContaining({ key: 'rewards', file: 850, ample: 800 })]));
+    // The file gives the balance: importing again replaces the reward instead of adding one.
+    const again = (await owner.post('/imports', { kind: 'loyalty', source: 'qbpos', fileName: 'points2.csv', csv: points.replace(',120', ',200') }).expect(201)).body;
+    await owner.post(`/imports/${again.batch.id}/commit`).expect(200);
+    expect(open(await rewardsOf(ana.id))).toEqual([1000]);
+    await owner.post(`/imports/${again.batch.id}/undo`).expect(200);
+    expect(open(await rewardsOf(ana.id))).toEqual([600]);
     await owner.post(`/imports/${pl.batch.id}/undo`).expect(200);
-    expect((await owner.get(`/loyalty/customers/${ana.id}`).expect(200)).body.balance).toBe(0);
+    expect(open(await rewardsOf(ana.id))).toEqual([]);
+    expect((await rewardsOf(ana.id)).member).toBeNull();
 
     // Sales history shows in reports and on the customer, without touching stock.
     const history = [

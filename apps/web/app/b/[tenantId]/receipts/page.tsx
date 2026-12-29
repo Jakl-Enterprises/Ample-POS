@@ -42,7 +42,7 @@ export default async function ReceiptsPage({ params }: { params: Promise<{ tenan
     totalMinor: 2916,
     payments: [{ method: 'card', amountMinor: 2916, tenderedMinor: null, changeMinor: null }],
     refunds: [],
-    loyalty: { earned: 29, balance: 140 },
+    rewards: { earned: ['$5.00 off'], awayMinor: 3500 },
   };
   const editable = can(current.membership.permissions, 'pos.receipts.manage') && !current.support;
   return (

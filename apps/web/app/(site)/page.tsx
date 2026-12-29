@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 const HIGHLIGHTS = [
   ['Sell anywhere in the store', 'A fast register on any tablet or phone. Scan, take cash, cards or gift cards, and split payments.'],
   ['Know what you have', 'Stock counts, transfers between stores and purchase orders that update inventory the moment a delivery arrives.'],
-  ['Bring customers back', 'Customer profiles, emailed receipts and loyalty points they can spend at the counter.'],
+  ['Bring customers back', 'Customer profiles, emailed receipts and rewards they can spend at the counter.'],
   ['Run your team', 'Time clock and schedules, with timecards ready for payroll.'],
   ['See how you’re doing', 'Sales, inventory and labor reports for every store, or all of them at once.'],
   ['Sell online too', 'Sync the website you already have, or let us build one, sharing products, prices and stock with the register.'],
@@ -118,7 +118,7 @@ function RegisterPreview() {
         <span className="rounded-lg border border-stone-200 py-3">Cash</span>
         <span className="rounded-lg border border-stone-200 py-3">Gift card</span>
       </div>
-      <p className="mt-3 text-center text-xs text-stone-500">+ 22 loyalty points for Maya R.</p>
+      <p className="mt-3 text-center text-xs text-stone-500">Maya R. earned $5.00 off her next visit</p>
     </div>
   );
 }

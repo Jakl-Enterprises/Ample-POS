@@ -190,7 +190,7 @@ export default async function ImportPreviewPage({ params }: { params: Promise<{ 
 
 function summary(kind: keyof typeof WHAT, create: number, update: number, stock: boolean) {
   if (kind === 'sales') return `Import adds ${create} lines of past transactions to your reports and customers. Stock and your till are not changed.`;
-  if (kind === 'loyalty') return `Import sets the points balance of ${update} customers to the number in the file.`;
+  if (kind === 'loyalty') return `Import turns the points of ${update} customers into a dollar reward each, replacing one from an earlier points import that’s still unused.`;
   if (kind === 'gift_cards') return `Import adds ${create} gift cards and sets the balance of ${update} existing ones.`;
   return `Import adds ${create} and updates ${update} ${WHAT[kind]}${kind === 'products' && stock ? ', and sets their stock' : ''}.`;
 }

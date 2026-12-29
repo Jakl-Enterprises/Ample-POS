@@ -7,7 +7,7 @@ import { Events } from '../core/events';
 import { currentContext, currentTenant, currentUserId } from '../core/request-context';
 import { LedgerService } from '../inventory/ledger.service';
 import { formatCode, GIFT_CARD_MAX_MINOR, GiftCardService, last4 } from '../gift-cards/gift-cards.service';
-import { LoyaltyService } from '../loyalty/loyalty.service';
+import { LoyaltyService, rewardValue } from '../loyalty/loyalty.service';
 import { CustomerAccounts } from '../customers/customer-accounts.service';
 import { CardProviders } from '../payments/card-providers';
 import { planSettings } from '../core/plan-settings';
@@ -475,8 +475,8 @@ export class SalesService {
     if (customerId) await this.checkCustomer(customerId);
     else if (!hasPermission(currentTenant().permissions, 'customers.use')) throw new ForbiddenException('Missing permission: customers.use');
     if (sale.customerId !== customerId) {
-      if (sale.rewardPoints > 0)
-        throw new ConflictException('This sale used the customer’s reward points, so its customer can’t change. Take the reward off first.');
+      if (sale.rewardPoints > 0 || sale.rewardId)
+        throw new ConflictException('This sale used the customer’s reward, so its customer can’t change. Take the reward off first.');
       await this.assertNoAccountUse(saleId);
       await this.db.tx.update(schema.sales).set({ customerId }).where(eq(schema.sales.id, saleId));
       // Before anything is paid, the sale takes the new customer's prices (or the regular ones without a customer).
@@ -486,7 +486,7 @@ export class SalesService {
         { type: 'sale', id: saleId },
         { customerId: customerId ?? sale.customerId },
       );
-      // A completed sale's points move to the new customer.
+      // A completed sale's credit toward rewards moves to the new customer.
       await this.loyalty.syncEarned({ ...sale, customerId }, await this.refundedMinor(saleId));
     }
     return this.getSale(saleId);
@@ -657,7 +657,9 @@ export class SalesService {
       ...sale,
       // The register offers store credit and the charge account from these.
       customer: customer ? { ...customer, accounts: await this.accounts.balance(customer.id) } : null,
-      loyalty: customer ? await this.saleLoyalty(sale.id, customer.id) : null,
+      // Older register apps read points from `loyalty`; empty, they hide their points panel.
+      loyalty: null,
+      rewards: customer ? await this.saleRewards(sale.id, customer.id) : null,
       lines: lines.map((l) => {
         const refunded = refundLines.filter((r) => r.saleLineId === l.id);
         return { ...l, refundedQuantity: sum(refunded.map((r) => r.quantity)), refundedMinor: sum(refunded.map((r) => r.amountMinor)) };
@@ -931,10 +933,8 @@ export class SalesService {
       .where(and(eq(schema.payments.saleId, id), eq(schema.payments.status, 'succeeded')))) as [{ paid: number }];
     if (paid > 0) throw new ConflictException('Money was already taken on this sale. Complete it and issue a refund instead.');
     await this.db.tx.update(schema.sales).set({ status: 'voided', voidedAt: new Date() }).where(eq(schema.sales.id, id));
-    // The reward wasn't used after all: give the points back.
-    if (sale.rewardPoints > 0 && sale.customerId) {
-      await this.loyalty.record({ customerId: sale.customerId, saleId: id, kind: 'redeem', points: sale.rewardPoints, note: 'Sale voided' });
-    }
+    // The reward wasn't used after all: it's open again.
+    await this.returnReward(sale, 'Sale voided');
     await this.events.record('sale.voided', { type: 'sale', id });
     return this.getSale(id);
   }
@@ -1321,49 +1321,45 @@ export class SalesService {
     };
   }
 
-  // Loyalty rewards -----------------------------------------------------------
+  // Rewards ------------------------------------------------------------------------
 
   /**
-   * Takes rewards off an unpaid sale, spending the customer's points. The
-   * money off is a discount spread over the lines, so tax is on what's left.
+   * Puts one of the customer's rewards on an unpaid sale: the one chosen, or the oldest usable one.
+   * The money off is a discount spread over the lines, so tax is on what's left. The whole reward is
+   * used on this sale: a dollar reward worth more than the items takes off what the items come to.
    */
-  async redeemReward(saleId: string, rewards: number) {
+  async redeemReward(saleId: string, rewardId: string | null) {
     const sale = await this.lockSale(saleId);
     await this.requireLoyalty();
     if (sale.status !== 'open') throw new ConflictException('Rewards can only be used before the sale is paid');
     if (!sale.customerId) throw new BadRequestException('Add the customer to the sale first');
-    if (sale.rewardPoints > 0) throw new ConflictException('This sale already has a reward. Take it off to change it.');
+    if (sale.rewardPoints > 0 || sale.rewardId) throw new ConflictException('This sale already has a reward. Take it off to change it.');
     if ((await this.paidAndPending(saleId)) > 0) throw new ConflictException('Use rewards before taking any payment');
-    const program = await this.loyalty.program();
-    if (!(await this.loyalty.lockCustomer(sale.customerId))) throw new BadRequestException('That customer no longer exists');
-    const balance = await this.loyalty.balance(sale.customerId);
-    const cost = rewards * program.rewardPoints;
-    if (balance < cost) {
-      throw new ConflictException(`Not enough points: ${rewards === 1 ? 'a reward needs' : `${rewards} rewards need`} ${cost} and the customer has ${balance}`);
-    }
-    const value = rewards * program.rewardValueMinor;
+    const reward = await this.loyalty.lockUsable(sale.customerId, rewardId);
+    if (!reward) throw new ConflictException(rewardId ? 'That reward can’t be used: it’s been used, voided, expired or isn’t ready yet' : 'This customer has no reward to use yet');
     const lines = await this.db.tx.select().from(schema.saleLines).where(eq(schema.saleLines.saleId, saleId)).orderBy(asc(schema.saleLines.position));
     // Rewards come off products, not gift cards being sold.
     const nets = lines.map((l) => (l.kind === 'item' ? l.unitPriceMinor * l.quantity - l.discountMinor : 0));
-    if (value > sum(nets)) throw new BadRequestException('The reward is worth more than this sale. Add items or use fewer rewards.');
+    const value = rewardValue(reward, sum(nets));
+    if (value <= 0) throw new BadRequestException('There’s nothing on this sale for the reward to take off. Add items first.');
     const shares = allocateProportionally(value, nets);
     await this.reprice(
       sale,
       lines.map((l, i) => ({ line: l, discountMinor: l.discountMinor + shares[i]!, rewardMinor: shares[i]! })),
     );
-    await this.db.tx.update(schema.sales).set({ rewardMinor: value, rewardPoints: cost }).where(eq(schema.sales.id, saleId));
-    await this.loyalty.record({ customerId: sale.customerId, saleId, kind: 'redeem', points: -cost });
-    await this.events.audit('sale.reward_redeemed', { type: 'sale', id: saleId }, { customerId: sale.customerId, rewards, points: cost, amountMinor: value });
+    await this.db.tx.update(schema.sales).set({ rewardMinor: value, rewardId: reward.id }).where(eq(schema.sales.id, saleId));
+    await this.loyalty.markRedeemed(reward.id, saleId, value);
+    await this.events.audit('sale.reward_redeemed', { type: 'sale', id: saleId }, { customerId: sale.customerId, rewardId: reward.id, amountMinor: value });
     const updated = await this.lockSale(saleId);
     if (updated.totalMinor === 0) await this.tryComplete(updated);
     return this.getSale(saleId);
   }
 
-  /** Puts the points back and the prices back, while the sale is still unpaid. */
+  /** Takes the reward back off, while the sale is still unpaid; the reward is open again. */
   async removeReward(saleId: string) {
     const sale = await this.lockSale(saleId);
-    await this.requireLoyalty();
-    if (sale.rewardPoints === 0) return this.getSale(saleId);
+    await this.requireLoyalty(false);
+    if (sale.rewardPoints === 0 && !sale.rewardId) return this.getSale(saleId);
     if (sale.status !== 'open') throw new ConflictException('The sale is already paid, so its reward stays');
     if ((await this.paidAndPending(saleId)) > 0) throw new ConflictException('A payment was already made on this sale, so its reward stays');
     const lines = await this.db.tx.select().from(schema.saleLines).where(eq(schema.saleLines.saleId, saleId)).orderBy(asc(schema.saleLines.position));
@@ -1371,15 +1367,26 @@ export class SalesService {
       sale,
       lines.map((l) => ({ line: l, discountMinor: l.discountMinor - l.rewardMinor, rewardMinor: 0 })),
     );
-    await this.db.tx.update(schema.sales).set({ rewardMinor: 0, rewardPoints: 0 }).where(eq(schema.sales.id, saleId));
-    if (sale.customerId)
-      await this.loyalty.record({ customerId: sale.customerId, saleId, kind: 'redeem', points: sale.rewardPoints, note: 'Reward taken off' });
-    await this.events.audit('sale.reward_removed', { type: 'sale', id: saleId }, { points: sale.rewardPoints });
+    await this.returnReward(sale, 'Reward taken off');
+    await this.events.audit('sale.reward_removed', { type: 'sale', id: saleId }, { rewardId: sale.rewardId, points: sale.rewardPoints || undefined });
     return this.getSale(saleId);
   }
 
-  private async requireLoyalty() {
+  /**
+   * Gives back the reward an unpaid sale used: it's open again. A sale from before rewards that spent
+   * points gets an open dollar reward for what it took off instead (the points were converted).
+   */
+  private async returnReward(sale: Sale, note: string) {
+    if (sale.rewardId) await this.loyalty.reopen(sale.rewardId);
+    else if (sale.rewardPoints > 0 && sale.customerId && sale.rewardMinor > 0)
+      await this.loyalty.issue({ customerId: sale.customerId, kind: 'amount', amountMinor: sale.rewardMinor, source: 'converted', note });
+    if (sale.rewardId || sale.rewardPoints > 0) await this.db.tx.update(schema.sales).set({ rewardMinor: 0, rewardPoints: 0, rewardId: null }).where(eq(schema.sales.id, sale.id));
+  }
+
+  /** Loyalty rewards on, and the program too unless `program` is false (taking a reward back off works either way). */
+  private async requireLoyalty(program = true) {
     if (!(await this.loyalty.enabled())) throw new ForbiddenException('Loyalty rewards are turned off for this business');
+    if (program && !(await this.loyalty.settings()).enabled) throw new ForbiddenException('The rewards program is turned off');
     if (!hasPermission(currentTenant().permissions, 'customers.use')) throw new ForbiddenException('Missing permission: customers.use');
   }
 
@@ -1401,15 +1408,34 @@ export class SalesService {
       .where(eq(schema.sales.id, sale.id));
   }
 
-  /** The customer's points as the register needs them, or null while the tool is off. */
-  private async saleLoyalty(saleId: string, customerId: string) {
+  /**
+   * The customer's rewards as the register needs them, or null while the tool is off: whether
+   * they're a member (and should be asked to join), progress toward the next reward, their open
+   * rewards, and what this sale earned.
+   */
+  private async saleRewards(saleId: string, customerId: string) {
     if (!(await this.loyalty.enabled())) return null;
-    const [program, balance, earnedPoints] = await Promise.all([
-      this.loyalty.program(),
-      this.loyalty.balance(customerId),
-      this.loyalty.earnedOnSale(saleId, customerId),
+    const [settings, member, open, earned] = await Promise.all([
+      this.loyalty.settings(),
+      this.loyalty.member(customerId),
+      this.loyalty.openRewards(customerId),
+      this.loyalty.earnedOnSale(saleId),
     ]);
-    return { ...program, balance, earnedPoints, rewardsAvailable: Math.max(0, Math.floor(balance / program.rewardPoints)) };
+    return {
+      programOn: settings.enabled,
+      member: Boolean(member),
+      /** Ask the cashier to sign them up: the program's on, they aren't a member, and prompts are on. */
+      promptEnroll: settings.enabled && !member && settings.promptEnroll && !settings.autoEnroll,
+      /** Show the cashier a notice when this sale earns a reward. */
+      notifyEarned: settings.notifyEarned,
+      progressMinor: member?.progressMinor ?? 0,
+      thresholdMinor: settings.thresholdMinor,
+      rewardKind: settings.rewardKind,
+      rewardAmountMinor: settings.rewardAmountMinor,
+      rewardPercentBps: settings.rewardPercentBps,
+      openRewards: settings.enabled ? open : [],
+      earned,
+    };
   }
 
   private async refundedMinor(saleId: string): Promise<number> {

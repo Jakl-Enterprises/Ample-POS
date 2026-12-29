@@ -89,6 +89,8 @@ const undoAllRuns = new Map<string, UndoAllRun>();
 
 type CommitResult = Record<string, number | string[] | { line: number; error: string }[]> & { failures: { line: number; error: string }[] };
 
+const dollars = (minor: number) => `$${(minor / 100).toFixed(2)}`;
+
 @Injectable()
 export class ImportsService {
   constructor(
@@ -478,6 +480,18 @@ export class ImportsService {
           break;
         }
         case 'loyalty:updated': {
+          // A points import from before rewards recorded a points change; newer ones issued a reward.
+          if (typeof before.rewardId === 'string' || Array.isArray(before.replaced)) {
+            const rewardId = typeof before.rewardId === 'string' ? before.rewardId : null;
+            const voided = rewardId ? await this.loyalty.voidReward(rewardId) : true;
+            if (!voided) {
+              kept++; // Already used on a sale.
+              break;
+            }
+            for (const id of (before.replaced as string[] | undefined) ?? []) await this.loyalty.unvoid(id);
+            if (before.enrolled === true && !(await this.loyalty.hasActivity(item.entityId))) await this.loyalty.unenroll(item.entityId);
+            break;
+          }
           const delta = Number(before.deltaPoints ?? 0);
           if (delta !== 0) {
             await tx.insert(schema.loyaltyEntries).values({
@@ -703,11 +717,12 @@ export class ImportsService {
     }
     if (batch.kind === 'loyalty') {
       const finder = await this.customerFinder(rows.flatMap((r) => (r.data ? [r.data as LoyaltyRow] : [])));
+      const rate = await this.loyalty.pointsRate();
       return rows.map((r) => {
         if (!r.data) return fail(r);
         const d = r.data as LoyaltyRow;
         const found = finder(d);
-        const label = `${found?.name ?? d.name ?? d.email ?? d.phone} · ${d.points.toLocaleString('en-US')} points`;
+        const label = `${found?.name ?? d.name ?? d.email ?? d.phone} · ${d.points.toLocaleString('en-US')} points → ${dollars(Math.floor((d.points * rate.rewardValueMinor) / rate.rewardPoints))} reward`;
         if (!found) return { line: r.line, action: 'error', label, errors: ['No customer with this email, phone or name: import customers first'] };
         return { line: r.line, action: 'update', label, errors: r.errors };
       });
@@ -1540,16 +1555,30 @@ export class ImportsService {
         failures.push({ line: r.line, error: 'No customer with this email, phone or name: import customers first' });
         continue;
       }
-      // The file gives the balance; record the difference so history adds up.
-      const delta = r.data.points - (await this.loyalty.balance(customer.id));
-      if (delta !== 0) {
-        await this.db.tx
-          .insert(schema.loyaltyEntries)
-          .values({ tenantId, customerId: customer.id, kind: 'adjust', points: delta, note, createdBy: currentUserId() });
-      }
-      await this.db.tx
-        .insert(schema.importBatchItems)
-        .values({ tenantId, batchId: batch.id, entityType: 'loyalty', entityId: customer.id, action: 'updated', before: { deltaPoints: delta } });
+      // Points become one open dollar reward at the business's points rate, and the customer joins
+      // the program. The file gives the balance, so a reward from an earlier points import that's
+      // still open is replaced, not added to.
+      const { rewardPoints, rewardValueMinor } = await this.loyalty.pointsRate();
+      const amountMinor = Math.floor((r.data.points * rewardValueMinor) / rewardPoints);
+      const rw = schema.rewards;
+      const replaced = await this.db.tx
+        .select({ id: rw.id })
+        .from(rw)
+        .where(and(eq(rw.customerId, customer.id), eq(rw.status, 'open'), eq(rw.source, 'converted'), sql`${rw.note} like 'Imported from %'`));
+      for (const old of replaced) await this.loyalty.voidReward(old.id);
+      const reward =
+        amountMinor > 0
+          ? await this.loyalty.issue({ customerId: customer.id, kind: 'amount', amountMinor, source: 'converted', note: `${note} (${r.data.points} points)` })
+          : null;
+      const enrolled = await this.loyalty.enroll(customer.id);
+      await this.db.tx.insert(schema.importBatchItems).values({
+        tenantId,
+        batchId: batch.id,
+        entityType: 'loyalty',
+        entityId: customer.id,
+        action: 'updated',
+        before: { rewardId: reward?.id ?? null, replaced: replaced.map((x) => x.id), enrolled },
+      });
       counts.updated++;
     }
     return { counts, failures };

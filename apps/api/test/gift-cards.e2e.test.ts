@@ -157,13 +157,22 @@ describe('gift cards', () => {
     await other.giftPay(sale.id, code).expect(404); // another business's card doesn't exist here
   });
 
-  it('keeps gift cards out of points, product sales and the drawer', async () => {
+  it('keeps gift cards out of rewards, product sales and the drawer', async () => {
     const { owner, register, lattes, ring, cash, giftPay, sellCard } = await cafe(['catalog', 'pos', 'gift-cards', 'customers', 'loyalty', 'reporting']);
+    await owner
+      .put('/rewards/settings', {
+        enabled: true, thresholdMinor: 1000, rewardKind: 'amount', rewardAmountMinor: 500, rewardPercentBps: 1000, expiryDays: null,
+        trackingStartsOn: addDays(new Date().toISOString().slice(0, 10), -2), trackingEndsOn: null, overflow: 'carry',
+        autoEnroll: false, promptEnroll: true, notifyEarned: true, holdDays: 0,
+      })
+      .expect(200);
     const ana = (await owner.post('/customers', { name: 'Ana' }).expect(201)).body.id;
+    await owner.post('/rewards/members', { customerId: ana }).expect(200);
     const bought = await cash((await owner.post('/sales', { id: randomUUID(), registerSessionId: register.id, customerId: ana, lines: [{ giftCard: { amountMinor: 5000 } }] }).expect(201)).body);
-    expect(bought.loyalty).toMatchObject({ earnedPoints: 0 });
+    expect(bought.rewards).toMatchObject({ progressMinor: 0, earned: [] }); // a $50 gift card earns nothing
     const spent = (await giftPay((await owner.post('/sales', { id: randomUUID(), registerSessionId: register.id, customerId: ana, lines: [lattes(2)] }).expect(201)).body.id, bought.lines[0].giftCardCode).expect(201)).body.sale;
-    expect(spent.loyalty).toMatchObject({ earnedPoints: 10 });
+    expect(spent.rewards).toMatchObject({ progressMinor: 0 }); // $10 of lattes paid by gift card does
+    expect(spent.rewards.earned).toHaveLength(1);
     await sellCard(1000);
     await ring([lattes(1)]);
 

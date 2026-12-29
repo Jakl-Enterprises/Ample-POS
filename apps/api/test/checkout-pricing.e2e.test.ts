@@ -90,7 +90,7 @@ describe('customer pricing at checkout', () => {
     expect(kept.totalMinor).toBe(20900);
   });
 
-  it('works with a loyalty reward on top', async () => {
+  it('works with a reward on top', async () => {
     const { owner, jacket, customer, ring } = await shop();
     await owner.put('/modules/loyalty', { enabled: true }).expect(200);
     const c = await customer({ discountBps: 500 });

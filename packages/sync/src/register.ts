@@ -168,26 +168,55 @@ export interface Sale {
   }[];
   payments: SalePayment[];
   customer: SaleCustomer | null;
-  /** Money off from a loyalty reward (part of discountMinor), and the points it cost. */
+  /** Money off from the reward used on this sale (part of discountMinor), and which reward it was. */
   rewardMinor: number;
-  rewardPoints: number;
-  /** The customer's points; null without a customer or while Loyalty rewards is off. */
-  loyalty: SaleLoyalty | null;
+  rewardId: string | null;
+  /** The customer's rewards; null without a customer or while Loyalty rewards is off. */
+  rewards: SaleRewards | null;
 }
 
-export interface SaleLoyalty {
-  pointsPerDollar: number;
-  rewardPoints: number;
-  rewardValueMinor: number;
-  balance: number;
-  earnedPoints: number;
-  rewardsAvailable: number;
+/** One of a customer's rewards: an amount or a percentage off a sale. */
+export interface Reward {
+  id: string;
+  kind: 'amount' | 'percent';
+  amountMinor: number | null;
+  /** 1000 = 10% off. */
+  percentBps: number | null;
+  source: 'earned' | 'converted' | 'manual';
+  note: string | null;
+  issuedAt: string;
+  availableAt: string;
+  expiresAt: string | null;
+  status: 'open' | 'redeemed' | 'void' | 'expired';
+  /** It can go on a sale now: open, not expired, and past the program's hold. */
+  usable: boolean;
 }
 
-/** How many rewards a sale can take: what the customer has, and no more than its items are worth. */
-export function rewardsUsable(sale: Pick<Sale, 'subtotalMinor' | 'discountMinor' | 'loyalty'>): number {
-  if (!sale.loyalty) return 0;
-  return Math.max(0, Math.min(sale.loyalty.rewardsAvailable, Math.floor((sale.subtotalMinor - sale.discountMinor) / sale.loyalty.rewardValueMinor)));
+export interface SaleRewards {
+  /** The program is on (Program Settings). Off, there's nothing to show or use. */
+  programOn: boolean;
+  member: boolean;
+  /** Ask the cashier whether the customer wants to join. */
+  promptEnroll: boolean;
+  /** Tell the cashier when the sale earns a reward. */
+  notifyEarned: boolean;
+  progressMinor: number;
+  thresholdMinor: number;
+  /** Open rewards, oldest first; `usable` says which can go on the sale now. */
+  openRewards: Reward[];
+  /** Rewards this sale earned. */
+  earned: Reward[];
+}
+
+/** A reward's value in words, e.g. "$5.00 off" or "10% off". */
+export function rewardLabel(r: Pick<Reward, 'kind' | 'amountMinor' | 'percentBps'>, money: (minor: number) => string): string {
+  return r.kind === 'amount' ? `${money(r.amountMinor ?? 0)} off` : `${(r.percentBps ?? 0) / 100}% off`;
+}
+
+/** Roughly what a reward would take off this sale before tax: never more than the items come to. */
+export function rewardPreview(r: Pick<Reward, 'kind' | 'amountMinor' | 'percentBps'>, sale: Pick<Sale, 'subtotalMinor' | 'discountMinor'>): number {
+  const items = Math.max(0, sale.subtotalMinor - sale.discountMinor);
+  return r.kind === 'amount' ? Math.min(r.amountMinor ?? 0, items) : Math.floor((items * (r.percentBps ?? 0)) / 10_000);
 }
 
 /** The sale's customer, with what they can pay from: store credit, and room left on a charge account (none without a limit). */
@@ -452,12 +481,17 @@ export class Checkout {
     return { ...c.accounts, chargeLimitMinor: c.chargeLimitMinor };
   }
 
-  /** Spends the customer's points for money off an unpaid sale. */
-  redeemReward(saleId: string, rewards = 1): Promise<Sale> {
-    return this.api.post(`/sales/${saleId}/reward`, { rewards });
+  /** Puts one of the customer's rewards on an unpaid sale (the oldest usable one without an id). */
+  redeemReward(saleId: string, rewardId?: string): Promise<Sale> {
+    return this.api.post(`/sales/${saleId}/reward`, rewardId ? { rewardId } : {});
   }
 
-  /** Takes the reward back off (before payment), returning the points. */
+  /** Signs the customer up for the rewards program. */
+  async enroll(customerId: string): Promise<void> {
+    await this.api.post('/rewards/members', { customerId });
+  }
+
+  /** Takes the reward back off (before payment); it's open again. */
   removeReward(saleId: string): Promise<Sale> {
     return this.api.request('DELETE', `/sales/${saleId}/reward`);
   }

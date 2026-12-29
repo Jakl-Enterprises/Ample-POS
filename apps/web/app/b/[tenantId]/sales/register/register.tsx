@@ -4,9 +4,9 @@ import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, useTransition, type FormEvent } from 'react';
 import { formatMoney, parseMoney } from '@/lib/money';
 import { estimateCustomerDiscount, estimateLine, formatPercent } from '@/lib/pricing';
-import { PAYMENT_METHOD_LABELS, type Sale } from '@/lib/types';
+import { PAYMENT_METHOD_LABELS, rewardLabel, type Reward, type Sale } from '@/lib/types';
 import { emailReceiptToCustomer, type CustomerPick } from '../../customer-actions';
-import { redeemReward, removeReward } from '../../loyalty-actions';
+import { enrollAtRegister, redeemReward, removeReward } from '../../loyalty-actions';
 import {
   cancelPayment,
   cardStep,
@@ -383,9 +383,13 @@ export function Register({ tenantId, sessionId, currency, taxRateBps, canDiscoun
                 <strong>{l.description}</strong> now holds {money(l.totalMinor)} more. The code is on the receipt.
               </p>
             ))}
-        {sale.status === 'completed' && sale.loyalty && (
-          <p className="text-sm">
-            {sale.customer!.name} earned <strong>{sale.loyalty.earnedPoints} points</strong> · balance {sale.loyalty.balance}
+        {sale.status === 'completed' && sale.rewards?.notifyEarned && sale.rewards.earned.length > 0 && (
+          <p className="rounded-md bg-teal-50 p-3 text-sm">
+            {sale.customer!.name} earned{' '}
+            <strong>
+              {sale.rewards.earned.length === 1 ? 'a reward' : `${sale.rewards.earned.length} rewards`}: {sale.rewards.earned.map((r) => rewardLabel(r, money)).join(', ')}
+            </strong>
+            {sale.rewards.earned.some((r) => !r.usable) ? '. It can be used from their next visit.' : '.'}
           </p>
         )}
         {sale.status === 'completed' && sale.customer?.email && (
@@ -571,13 +575,14 @@ export function Register({ tenantId, sessionId, currency, taxRateBps, canDiscoun
             </>
           )}
 
-          {sale.loyalty && sale.customer && sale.paidMinor === 0 && !pendingCard && (
+          {sale.customer && sale.paidMinor === 0 && !pendingCard && (sale.rewards?.programOn || sale.rewardMinor > 0) && (
             <RewardPanel
               sale={sale}
               money={money}
               disabled={pending}
-              onRedeem={(n) => run(() => redeemReward(tenantId, sale.id, n), setSale)}
+              onRedeem={(rewardId) => run(() => redeemReward(tenantId, sale.id, rewardId), setSale)}
               onRemove={() => run(() => removeReward(tenantId, sale.id), setSale)}
+              onEnroll={() => run(() => enrollAtRegister(tenantId, sale.id, sale.customer!.id), setSale)}
             />
           )}
 
@@ -1025,7 +1030,7 @@ function SaleTotals({ sale, money }: { sale: Sale; money: (n: number) => string 
       ))}
       <div className="mt-2 border-t border-stone-200 pt-2">
         <Row label="Subtotal" value={money(sale.subtotalMinor - sale.discountMinor + sale.rewardMinor)} />
-        {sale.rewardMinor > 0 && <Row label="Loyalty reward" value={`−${money(sale.rewardMinor)}`} />}
+        {sale.rewardMinor > 0 && <Row label="Reward" value={`−${money(sale.rewardMinor)}`} />}
         <Row label="Tax" value={money(sale.taxMinor)} />
         <Row label="Total" value={money(sale.totalMinor)} strong />
       </div>
@@ -1048,32 +1053,32 @@ function SaleTotals({ sale, money }: { sale: Sale; money: (n: number) => string 
   );
 }
 
-/** The customer's points before payment: use a reward, or take it back off. */
+/**
+ * The customer's rewards before payment: sign them up if they aren't a member, put one of their
+ * rewards on the sale (the whole reward, by a tap), or take it back off.
+ */
 function RewardPanel({
   sale,
   money,
   disabled,
   onRedeem,
   onRemove,
+  onEnroll,
 }: {
   sale: Sale;
   money: (n: number) => string;
   disabled: boolean;
-  onRedeem: (rewards: number) => void;
+  onRedeem: (rewardId: string) => void;
   onRemove: () => void;
+  onEnroll: () => void;
 }) {
-  const loyalty = sale.loyalty!;
+  const r = sale.rewards;
   const name = sale.customer!.name.split(/\s+/)[0];
-  // No more rewards than the customer has, or than the items are worth.
-  const itemsMinor = sale.lines.filter((l) => l.kind === 'item').reduce((n, l) => n + l.unitPriceMinor * l.quantity - l.discountMinor, 0);
-  const most = Math.min(loyalty.rewardsAvailable, Math.floor(itemsMinor / loyalty.rewardValueMinor));
-  const [count, setCount] = useState(1);
-
-  if (sale.rewardPoints > 0) {
+  if (sale.rewardMinor > 0) {
     return (
       <div className="flex items-center justify-between gap-2 rounded-md bg-teal-50 p-3 text-sm">
         <span>
-          Reward used: <strong>−{money(sale.rewardMinor)}</strong> ({sale.rewardPoints} points). {name} has {loyalty.balance} left.
+          Reward used: <strong>−{money(sale.rewardMinor)}</strong>
         </span>
         <button className="text-stone-600 hover:underline" disabled={disabled} onClick={onRemove}>
           Take off
@@ -1081,33 +1086,41 @@ function RewardPanel({
       </div>
     );
   }
+  if (!r?.programOn) return null;
+  if (!r.member) {
+    if (!r.promptEnroll) return null;
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-teal-200 bg-teal-50 p-3 text-sm">
+        <span>{name} isn’t in the rewards program. Ask if they’d like to join.</span>
+        <button className="btn-secondary" disabled={disabled} onClick={onEnroll}>
+          Join rewards
+        </button>
+      </div>
+    );
+  }
+  const items = sale.lines.filter((l) => l.kind === 'item').reduce((n, l) => n + l.unitPriceMinor * l.quantity - l.discountMinor, 0);
+  // What each reward would take off: the whole amount, but no more than the items come to.
+  const off = (x: Reward) =>
+    x.kind === 'amount' ? Math.min(x.amountMinor ?? 0, items) : Math.floor((items * (x.percentBps ?? 0)) / 10_000);
+  const usable = r.openRewards.filter((x) => x.usable);
+  const held = r.openRewards.length - usable.length;
   return (
     <div className="space-y-2 rounded-md border border-stone-200 p-3 text-sm">
       <p>
-        {name} has <strong>{loyalty.balance} points</strong>.{' '}
-        {loyalty.rewardsAvailable === 0
-          ? `${loyalty.rewardPoints - Math.max(0, loyalty.balance)} more for ${money(loyalty.rewardValueMinor)} off.`
-          : `${loyalty.rewardPoints} points = ${money(loyalty.rewardValueMinor)} off.`}
+        {name}: {money(Math.max(0, r.progressMinor))} of {money(r.thresholdMinor)} toward the next reward.
+        {held > 0 && ` ${held} reward${held === 1 ? '' : 's'} not ready yet.`}
       </p>
-      {loyalty.rewardsAvailable > 0 &&
-        (most > 0 ? (
-          <div className="flex items-center gap-2">
-            {most > 1 && (
-              <select className="input w-auto" value={Math.min(count, most)} onChange={(e) => setCount(Number(e.target.value))} aria-label="Rewards to use">
-                {Array.from({ length: most }, (_, i) => i + 1).map((n) => (
-                  <option key={n} value={n}>
-                    {n} × {money(loyalty.rewardValueMinor)}
-                  </option>
-                ))}
-              </select>
-            )}
-            <button className="btn-secondary" disabled={disabled} onClick={() => onRedeem(Math.min(count, most))}>
-              Use {money(loyalty.rewardValueMinor * Math.min(count, most))} reward
+      {usable.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {usable.map((x) => (
+            <button key={x.id} className="btn-secondary" disabled={disabled || off(x) === 0} onClick={() => onRedeem(x.id)}>
+              Use {rewardLabel(x, money)}
+              {x.kind === 'percent' && off(x) > 0 ? ` (−${money(off(x))})` : ''}
+              {x.expiresAt ? <span className="ml-1 text-xs text-stone-500">until {new Date(x.expiresAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span> : null}
             </button>
-          </div>
-        ) : (
-          <p className="text-stone-500">The reward is worth more than this sale.</p>
-        ))}
+          ))}
+        </div>
+      )}
     </div>
   );
 }
