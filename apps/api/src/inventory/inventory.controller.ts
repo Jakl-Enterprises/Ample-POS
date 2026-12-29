@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { schema } from '@pos/db';
 import { and, asc, desc, eq, ilike, lt, or, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
@@ -123,6 +123,35 @@ export class InventoryController {
       .limit(q.limit)
       .offset(q.offset);
     return { levels: rows, nextOffset: rows.length === q.limit ? q.offset + q.limit : null };
+  }
+
+  /**
+   * One item's stock at every open location, per tracked variant: on hand, reorder point and whether
+   * it's low. Locations with no stock yet show 0. Untracked variants are left out.
+   */
+  @RequirePermission('inventory.read')
+  @Get('products/:productId/levels')
+  async productLevels(@Param('productId', ParseUUIDPipe) productId: string) {
+    const v = schema.productVariants;
+    const loc = schema.locations;
+    const l = schema.stockLevels;
+    const r = schema.reorderPoints;
+    const rows = await this.db.tx
+      .select({
+        variantId: v.id,
+        locationId: loc.id,
+        locationName: loc.name,
+        onHand: sql<number>`coalesce(${l.onHand}, 0)`.mapWith(Number),
+        reorderPoint: r.reorderPoint,
+        low: sql<boolean>`${r.reorderPoint} is not null and coalesce(${l.onHand}, 0) <= ${r.reorderPoint}`,
+      })
+      .from(v)
+      .innerJoin(loc, sql`${loc.archivedAt} is null`)
+      .leftJoin(l, and(eq(l.variantId, v.id), eq(l.locationId, loc.id)))
+      .leftJoin(r, and(eq(r.variantId, v.id), eq(r.locationId, loc.id)))
+      .where(and(eq(v.productId, productId), eq(v.trackInventory, true)))
+      .orderBy(asc(v.position), asc(v.id), asc(sql`lower(${loc.name})`), asc(loc.id));
+    return { levels: rows };
   }
 
   @RequirePermission('inventory.read')
