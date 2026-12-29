@@ -20,7 +20,7 @@ export default async function ProductPage({ params }: { params: Promise<{ tenant
   return (
     <div className="max-w-5xl space-y-6">
       <Link href={`/b/${tenantId}/catalog`} className="text-sm text-stone-500 hover:underline">
-        ← Products
+        ← Inventory
       </Link>
       <h1 className="text-2xl font-semibold">{product.name}</h1>
 

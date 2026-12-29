@@ -136,7 +136,7 @@ describe('modules', () => {
     const items = (title: string, nav: Nav) => nav.body.sections.find((s) => s.title === title)!.items.map((i) => i.label);
     expect(items('Point of Sale', ownerNav)).toEqual(['Make a Sale', 'Transactions', 'Transaction history', 'End of Day', 'Gift cards']);
     expect((ownerNav as { body: { sections: { items: { label: string; path: string }[] }[] } }).body.sections[0]!.items[0]!.path).toBe('/sales/register');
-    expect(items('Inventory', ownerNav)[0]).toBe('Products');
+    expect(items('Inventory', ownerNav)).toEqual(['Items', 'Categories', 'Departments']);
     expect(items('Customers', ownerNav)).toEqual(['Customers']);
     expect(items('Employees', ownerNav)).toEqual(['Profiles', 'Roles', 'Clock in / out', 'Timecards', 'Schedule']);
     expect(items('Settings', ownerNav)).toEqual([

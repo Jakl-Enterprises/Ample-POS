@@ -52,7 +52,11 @@ export const MODULES: readonly ModuleDefinition[] = [
       { key: 'catalog.read', description: 'View products' },
       { key: 'catalog.manage', description: 'Create and edit products and prices' },
     ],
-    nav: [{ label: 'Products', path: '/catalog', permission: 'catalog.read' }],
+    nav: [
+      { label: 'Items', path: '/catalog', permission: 'catalog.read' },
+      { label: 'Categories', path: '/catalog/categories', permission: 'catalog.read' },
+      { label: 'Departments', path: '/catalog/departments', permission: 'catalog.read' },
+    ],
     phase: 2,
     monthlyPriceMinor: 0,
   },

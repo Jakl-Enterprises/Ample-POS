@@ -63,12 +63,12 @@ export default async function CatalogPage({
       }
     >
       <div className="max-w-5xl space-y-6">
-        <h1 className="text-2xl font-semibold">Products</h1>
+        <h1 className="text-2xl font-semibold">Inventory</h1>
         <form className="flex gap-2">
           <input
             name="search"
             defaultValue={search}
-            placeholder="Search name, SKU or barcode"
+            placeholder="Search title, item #, UPC..."
             className="input max-w-sm"
           />
           <select name="status" defaultValue={status} className="input w-36">

@@ -77,6 +77,8 @@ const TOOL_PAGE_GROUP: Record<string, NavGroup> = {
   '/registers': 'Point of Sale',
   '/gift-cards': 'Point of Sale',
   '/catalog': 'Inventory',
+  '/catalog/categories': 'Inventory',
+  '/catalog/departments': 'Inventory',
   '/inventory': 'Inventory',
   '/inventory/counts': 'Inventory',
   '/purchasing': 'Receiving',
@@ -114,6 +116,8 @@ const GROUP_ORDER: Partial<Record<NavGroup, string[]>> = {
   'Point of Sale': ['/sales/register', '/sales', '/sales-history', '/registers', '/gift-cards'],
   // The people and what they may do first, then their hours.
   Employees: ['/team', '/roles', '/clock', '/timecards', '/schedule'],
+  // The items and how they are grouped first, then stock on hand and counting it.
+  Inventory: ['/catalog', '/catalog/categories', '/catalog/departments', '/inventory', '/inventory/counts'],
   Rewards: ['/rewards', '/rewards/members', '/rewards/redemptions', '/rewards/settings'],
   // The business's own setup first, then tool settings, then billing and data, then the record of who did what.
   Settings: ['/business', '/devices', '/receipts', '/sync', '/import', '/developers', '/audit'],
@@ -331,7 +335,7 @@ export class TenantController {
 
   /**
    * Counts a page this person opened, for ranking their dashboard quick actions. A detail page
-   * counts for its menu page (/catalog/123 is Products); the dashboard and pages outside their
+   * counts for its menu page (/catalog/123 is Items); the dashboard and pages outside their
    * menu aren't counted. Only the page, the day and a count are kept, for 30 days.
    */
   @Post('quick-links/visits')
