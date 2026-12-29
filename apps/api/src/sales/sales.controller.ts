@@ -48,7 +48,8 @@ const saleBody = z.object({
   customerId: uuid.nullable().optional(),
 });
 const saleCustomerBody = z.object({ customerId: uuid.nullable() });
-const rewardBody = z.object({ rewards: z.number().int().min(1).max(100).default(1) });
+// rewardId picks the reward; without one (older register apps) the customer's oldest usable reward is used.
+const rewardBody = z.object({ rewardId: uuid.optional(), rewards: z.number().int().min(1).max(100).optional() });
 
 const paymentBody = z.discriminatedUnion('method', [
   z.object({ id: uuid, method: z.literal('cash'), tenderedMinor: z.number().int().min(1).max(1_000_000_000_00) }),
@@ -203,12 +204,12 @@ export class SalesController {
     return this.sales.setCustomer(id, body.customerId);
   }
 
-  /** Spend the customer's points for money off this unpaid sale. Needs Loyalty rewards. */
+  /** Puts one of the customer's rewards on this unpaid sale. Needs Loyalty rewards with the program on. */
   @RequirePermission('pos.sell')
   @Post(':id/reward')
   @HttpCode(200)
   redeemReward(@Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(rewardBody)) body: z.infer<typeof rewardBody>) {
-    return this.sales.redeemReward(id, body.rewards);
+    return this.sales.redeemReward(id, body.rewardId ?? null);
   }
 
   @RequirePermission('pos.sell')

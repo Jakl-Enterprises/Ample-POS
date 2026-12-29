@@ -26,7 +26,7 @@ const KIND = {
   customers: 'Customers',
   suppliers: 'Suppliers',
   gift_cards: 'Gift card balances',
-  loyalty: 'Loyalty points',
+  loyalty: 'Loyalty points (as rewards)',
   sales: 'Transaction history',
 } as const;
 
@@ -35,7 +35,7 @@ function result(b: Pick<BatchRow, 'kind' | 'stats'>) {
   const { created = 0, updated = 0, failed = 0, stockSet = 0, receipts } = b.stats;
   const skipped = failed ? `, ${failed} rows skipped` : '';
   if (b.kind === 'sales') return `${created.toLocaleString('en-US')} lines from ${(receipts ?? 0).toLocaleString('en-US')} receipts${skipped}`;
-  if (b.kind === 'loyalty') return `Points set for ${updated.toLocaleString('en-US')} customers${skipped}`;
+  if (b.kind === 'loyalty') return `Rewards set for ${updated.toLocaleString('en-US')} customers${skipped}`;
   if (b.kind === 'gift_cards') return `${created} cards added, ${updated} balances updated${skipped}`;
   return `${created} added, ${updated} updated${stockSet ? `, stock set for ${stockSet}` : ''}${skipped}`;
 }
@@ -258,7 +258,8 @@ export default async function ImportPage({ params, searchParams }: { params: Pro
             </li>
             <li>
               For gift cards, export the <strong>Gift Card</strong> list with the card number and balance. For loyalty, export the Customer List with the points
-              (rewards) balance column.
+              (rewards) balance column. Each customer’s points become one dollar reward at your points rate (100 points = $5 unless you changed it),
+              and they join the rewards program.
             </li>
             <li>
               For transaction history, run the <strong>Sales History</strong> report by item (Reports → Sales → Sales History, detail) for the dates you want and

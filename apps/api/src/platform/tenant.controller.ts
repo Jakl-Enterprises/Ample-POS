@@ -61,7 +61,7 @@ const receiptSettingsBody = z.object({
  * the team, reports, Misc, and Settings last. Each menu's pages are its sub-menu row.
  * A tool's pages appear only while it is turned on, wherever they sit. A tool page not placed here lands in Misc, which is hidden while empty.
  */
-const NAV_GROUPS = ['Point of Sale', 'Inventory', 'Receiving', 'Customers', 'Employees', 'Reports', 'Misc', 'Settings', 'Account'] as const;
+const NAV_GROUPS = ['Point of Sale', 'Inventory', 'Receiving', 'Customers', 'Rewards', 'Employees', 'Reports', 'Misc', 'Settings', 'Account'] as const;
 /** Not a top menu: these pages sit in the account menu (top right), for whoever may manage them. */
 const ACCOUNT_GROUP: NavGroup = 'Account';
 type NavGroup = (typeof NAV_GROUPS)[number];
@@ -82,7 +82,10 @@ const TOOL_PAGE_GROUP: Record<string, NavGroup> = {
   '/purchasing': 'Receiving',
   '/purchasing/suppliers': 'Receiving',
   '/customers': 'Customers',
-  '/loyalty': 'Customers',
+  '/rewards': 'Rewards',
+  '/rewards/members': 'Rewards',
+  '/rewards/redemptions': 'Rewards',
+  '/rewards/settings': 'Rewards',
   '/payments': 'Account',
   '/reports': 'Reports',
   '/clock': 'Employees',
@@ -111,6 +114,7 @@ const GROUP_ORDER: Partial<Record<NavGroup, string[]>> = {
   'Point of Sale': ['/sales/register', '/sales', '/sales-history', '/registers', '/gift-cards'],
   // The people and what they may do first, then their hours.
   Employees: ['/team', '/roles', '/clock', '/timecards', '/schedule'],
+  Rewards: ['/rewards', '/rewards/members', '/rewards/redemptions', '/rewards/settings'],
   // The business's own setup first, then tool settings, then billing and data, then the record of who did what.
   Settings: ['/business', '/devices', '/receipts', '/sync', '/import', '/developers', '/audit'],
   Account: ['/tools', '/payments', '/billing'],

@@ -1,6 +1,6 @@
 import { BadRequestException, Body, ConflictException, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import { schema } from '@pos/db';
-import { layoutText, receiptHtml, receiptText, resolveReceiptLayout, type Receipt } from '@pos/receipts';
+import { formatRewardValue, layoutText, receiptHtml, receiptText, resolveReceiptLayout, type Receipt } from '@pos/receipts';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { Db } from '../core/database';
@@ -123,7 +123,14 @@ export class ReceiptsController {
       subtotalMinor: sale.subtotalMinor,
       discountMinor: sale.discountMinor,
       rewardMinor: sale.rewardMinor,
-      loyalty: sale.loyalty && sale.status === 'completed' ? { earned: sale.loyalty.earnedPoints, balance: sale.loyalty.balance } : null,
+      // Members see what this sale earned and how far they are from the next reward.
+      rewards:
+        sale.rewards?.programOn && sale.rewards.member && sale.status === 'completed'
+          ? {
+              earned: sale.rewards.earned.filter((r) => r.status !== 'void').map((r) => formatRewardValue(r, sale.currency)),
+              awayMinor: Math.max(0, sale.rewards.thresholdMinor - sale.rewards.progressMinor),
+            }
+          : null,
       taxMinor: sale.taxMinor,
       totalMinor: sale.totalMinor,
       payments: sale.payments

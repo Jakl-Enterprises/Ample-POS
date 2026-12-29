@@ -55,12 +55,15 @@ export interface Receipt {
   lines: { description: string; quantity: number; unitPriceMinor: number; discountMinor: number; totalMinor: number; detail?: string | null }[];
   /** Before discounts (as stored on the sale); the receipt shows it net of them. */
   subtotalMinor: number;
-  /** All discounts, including any loyalty reward. */
+  /** All discounts, including any reward. */
   discountMinor: number;
-  /** Money off from a loyalty reward, shown as its own row. Line discounts don't include it. */
+  /** Money off from a reward, shown as its own row. Line discounts don't include it. */
   rewardMinor?: number;
-  /** The customer's points, when the sale has a customer in a rewards program. */
-  loyalty?: { earned: number; balance: number } | null;
+  /**
+   * The customer's rewards, when they're a member of the rewards program: what this sale earned
+   * (each worded like "$5.00 off" or "10% off") and how far they are from the next one.
+   */
+  rewards?: { earned: string[]; awayMinor: number | null } | null;
   taxMinor: number;
   totalMinor: number;
   payments: {
@@ -80,6 +83,11 @@ export interface Receipt {
 
 export function formatReceiptMoney(minor: number, currency: string): string {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(minor / 100);
+}
+
+/** A reward's value in words: "$5.00 off" or "10% off". */
+export function formatRewardValue(r: { kind: 'amount' | 'percent'; amountMinor: number | null; percentBps: number | null }, currency: string): string {
+  return r.kind === 'amount' ? `${formatReceiptMoney(r.amountMinor ?? 0, currency)} off` : `${(r.percentBps ?? 0) / 100}% off`;
 }
 
 export function formatReceiptTime(iso: string, timeZone: string): string {
@@ -119,7 +127,7 @@ function receiptPieces(r: Receipt, layout: ReceiptBlock[]) {
   const reward = r.rewardMinor ?? 0;
   const totals = [
     { left: label('totals', 'subtotal'), right: money(r.subtotalMinor - r.discountMinor + reward), strong: false },
-    ...(reward > 0 ? [{ left: 'Loyalty reward', right: `−${money(reward)}`, strong: false }] : []),
+    ...(reward > 0 ? [{ left: 'Reward', right: `−${money(reward)}`, strong: false }] : []),
     { left: label('totals', 'tax'), right: money(r.taxMinor), strong: false },
     { left: label('totals', 'total'), right: money(r.totalMinor), strong: true },
   ];
@@ -143,11 +151,13 @@ function receiptPieces(r: Receipt, layout: ReceiptBlock[]) {
     left: `Refund ${formatReceiptTime(f.createdAt, r.location.timezone)}${f.reason ? ` (${f.reason})` : ''}`,
     right: `−${money(f.amountMinor)}`,
   }));
-  const points = (n: number) => `${n.toLocaleString('en-US')} point${n === 1 || n === -1 ? '' : 's'}`;
   const customerNotes = [
     r.pricing ? customerPricingNote(r.pricing) : null,
     r.discountMinor > 0 ? `You saved ${money(r.discountMinor)}` : null,
-    r.loyalty ? `${r.loyalty.earned > 0 ? `You earned ${points(r.loyalty.earned)}. ` : ''}Balance: ${points(r.loyalty.balance)}` : null,
+    r.rewards?.earned.length
+      ? `You earned ${r.rewards.earned.length === 1 ? `a reward: ${r.rewards.earned[0]} a future visit` : `${r.rewards.earned.length} rewards: ${r.rewards.earned.join(', ')}`}`
+      : null,
+    r.rewards && r.rewards.awayMinor !== null ? `${money(r.rewards.awayMinor)} more to your next reward` : null,
   ].filter((l): l is string => Boolean(l));
   return { meta, items, totals, payments, refunds, customerNotes };
 }

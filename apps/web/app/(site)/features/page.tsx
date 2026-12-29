@@ -11,7 +11,7 @@ const DETAILS: Record<string, string[]> = {
   inventory: ['Stock per store, moved by every sale', 'Counts with the phone app', 'Transfers between stores'],
   purchasing: ['Orders to your suppliers, emailed from the app', 'Receive deliveries on a phone, line by line', 'Stock updates the moment you receive'],
   customers: ['Profiles with purchase history', 'Emailed receipts', 'Attach a customer to a sale at the register'],
-  loyalty: ['Points on every dollar spent', 'Redeem points for money off', 'Balances on receipts'],
+  loyalty: ['A reward each time spending reaches your threshold', '$ or % off, applied by a tap at the register', 'Expiry dates, members and redemption history'],
   'gift-cards': ['Sell and reload at the register', 'Take as payment, alone or split', 'Balance lookups any time'],
   'time-clock': ['Clock in and out at the register', 'Breaks and timecard approval', 'Hours ready for payroll'],
   scheduling: ['Shifts for each store', 'Staff availability', 'Publish the schedule for your team'],

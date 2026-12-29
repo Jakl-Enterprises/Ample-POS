@@ -74,7 +74,7 @@ export const RECEIPT_BLOCK_INFO: Record<ReceiptBlockType, ReceiptBlockInfo> = {
   },
   payments: { name: 'Payments', help: 'How the customer paid, change given, and balances left.' },
   refunds: { name: 'Refunds', help: 'Any refunds on the sale.' },
-  customerNotes: { name: 'Savings and points', help: 'What the customer saved, their price level, and loyalty points.' },
+  customerNotes: { name: 'Savings and rewards', help: 'What the customer saved, their price level, and rewards earned.' },
   message: {
     name: 'Message',
     help: 'A note for customers, such as your return policy.',

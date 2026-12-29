@@ -1,6 +1,6 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import { schema } from '@pos/db';
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { Db } from '../core/database';
 import { CustomerAccounts } from '../customers/customer-accounts.service';
 import { Events } from '../core/events';
@@ -356,38 +356,45 @@ export class ImportReconciliation {
     };
   }
 
+  /** Imported points became open dollar rewards at the points rate: compare what the file gives with those rewards. */
   private async loyalty(rows: { line: number; data: LoyaltyRow }[]) {
     const find = await this.imports.customerFinder(rows.map((r) => r.data));
     const matched = rows.map((r) => ({ r, c: find(r.data) }));
     const ids = [...new Set(matched.flatMap((m) => (m.c ? [m.c.id] : [])))];
-    const points = new Map<string, number>();
-    const e = schema.loyaltyEntries;
+    const [rate] = await this.db.tx
+      .select({ rewardPoints: schema.loyaltyPrograms.rewardPoints, rewardValueMinor: schema.loyaltyPrograms.rewardValueMinor })
+      .from(schema.loyaltyPrograms);
+    const { rewardPoints, rewardValueMinor } = rate ?? { rewardPoints: 100, rewardValueMinor: 500 };
+    const value = new Map<string, number>();
+    const rw = schema.rewards;
     for (let i = 0; i < ids.length; i += 1000) {
       for (const p of await this.db.tx
-        .select({ id: e.customerId, points: sql<number>`sum(${e.points})`.mapWith(Number) })
-        .from(e)
-        .where(inArray(e.customerId, ids.slice(i, i + 1000)))
-        .groupBy(e.customerId))
-        points.set(p.id, p.points);
+        .select({ id: rw.customerId, minor: sql<number>`sum(${rw.amountMinor})`.mapWith(Number) })
+        .from(rw)
+        .where(and(inArray(rw.customerId, ids.slice(i, i + 1000)), eq(rw.source, 'converted'), sql`${rw.note} like 'Imported from %'`, ne(rw.status, 'void')))
+        .groupBy(rw.customerId))
+        value.set(p.id, p.minor);
     }
+    const money = (m: number) => `$${(m / 100).toFixed(2)}`;
     const differences: Difference[] = [];
     let fileTotal = 0;
     let ampleTotal = 0;
     for (const { r, c } of matched) {
-      fileTotal += r.data.points;
+      const owed = Math.floor((r.data.points * rewardValueMinor) / rewardPoints);
+      fileTotal += owed;
       const label = c?.name ?? r.data.name ?? r.data.email ?? r.data.phone ?? '';
       if (!c) {
-        differences.push({ line: r.line, item: label, problem: 'No matching customer', file: String(r.data.points), ample: null });
+        differences.push({ line: r.line, item: label, problem: 'No matching customer', file: `${r.data.points} points`, ample: null });
         continue;
       }
-      const balance = points.get(c.id) ?? 0;
-      ampleTotal += balance;
-      if (balance !== r.data.points) differences.push({ line: r.line, item: label, problem: 'Points', file: String(r.data.points), ample: String(balance) });
+      const got = value.get(c.id) ?? 0;
+      ampleTotal += got;
+      if (got !== owed) differences.push({ line: r.line, item: label, problem: 'Reward', file: `${r.data.points} points = ${money(owed)}`, ample: money(got) });
     }
     return {
       checks: [
         check('customers', 'Customers with points', 'count', rows.length, matched.filter((m) => m.c).length),
-        check('points', 'Points owed', 'points', fileTotal, ampleTotal, 'Points earned or spent since the import show as differences.'),
+        check('rewards', 'Rewards from points', 'money', fileTotal, ampleTotal, `Points became dollar rewards at ${rewardPoints} points = ${money(rewardValueMinor)}.`),
       ],
       differences,
     };

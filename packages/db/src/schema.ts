@@ -398,6 +398,8 @@ export const sales = pgTable('sales', {
   customerId: uuid('customer_id'),
   rewardMinor: money('reward_minor').notNull().default(0),
   rewardPoints: integer('reward_points').notNull().default(0),
+  /** The reward used on this sale (0056); rewardMinor is what it took off. */
+  rewardId: uuid('reward_id'),
   note: text('note'),
   createdBy: uuid('created_by').notNull(),
   createdAt: createdAt(),
@@ -698,6 +700,64 @@ export const loyaltyPrograms = pgTable('loyalty_programs', {
   rewardPoints: integer('reward_points').notNull().default(100),
   rewardValueMinor: money('reward_value_minor').notNull().default(500),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  /** The rewards program (0056). Off: nothing earns, no prompts, no rewards can be used. */
+  enabled: boolean('enabled').notNull().default(false),
+  /** Spending (after discounts, before tax) that earns one reward. */
+  thresholdMinor: money('threshold_minor').notNull().default(10000),
+  rewardKind: text('reward_kind', { enum: ['amount', 'percent'] }).notNull().default('amount'),
+  rewardAmountMinor: money('reward_amount_minor').notNull().default(500),
+  rewardPercentBps: integer('reward_percent_bps').notNull().default(1000),
+  /** Days from earning until a reward expires; null never. */
+  expiryDays: integer('expiry_days').default(60),
+  trackingStartsOn: date('tracking_starts_on').notNull().defaultNow(),
+  trackingEndsOn: date('tracking_ends_on'),
+  overflow: text('overflow', { enum: ['carry', 'one_carry', 'reset'] }).notNull().default('carry'),
+  autoEnroll: boolean('auto_enroll').notNull().default(false),
+  promptEnroll: boolean('prompt_enroll').notNull().default(true),
+  notifyEarned: boolean('notify_earned').notNull().default(true),
+  holdDays: integer('hold_days').notNull().default(1),
+});
+
+export const rewardMembers = pgTable(
+  'reward_members',
+  {
+    tenantId: uuid('tenant_id').notNull(),
+    customerId: uuid('customer_id').notNull(),
+    progressMinor: money('progress_minor').notNull().default(0),
+    enrolledAt: timestamp('enrolled_at', { withTimezone: true }).notNull().defaultNow(),
+    enrolledBy: uuid('enrolled_by'),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.customerId] })],
+);
+
+export const rewards = pgTable('rewards', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id').notNull(),
+  customerId: uuid('customer_id').notNull(),
+  kind: text('kind', { enum: ['amount', 'percent'] }).notNull(),
+  amountMinor: money('amount_minor'),
+  percentBps: integer('percent_bps'),
+  source: text('source', { enum: ['earned', 'converted', 'manual'] }).notNull(),
+  earnedSaleId: uuid('earned_sale_id'),
+  note: text('note'),
+  issuedAt: timestamp('issued_at', { withTimezone: true }).notNull().defaultNow(),
+  availableAt: timestamp('available_at', { withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }),
+  status: text('status', { enum: ['open', 'redeemed', 'void'] }).notNull().default('open'),
+  redeemedSaleId: uuid('redeemed_sale_id'),
+  redeemedAt: timestamp('redeemed_at', { withTimezone: true }),
+  redeemedMinor: money('redeemed_minor'),
+  voidedAt: timestamp('voided_at', { withTimezone: true }),
+  createdBy: uuid('created_by'),
+});
+
+export const rewardCredits = pgTable('reward_credits', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  tenantId: uuid('tenant_id').notNull(),
+  customerId: uuid('customer_id').notNull(),
+  saleId: uuid('sale_id').notNull(),
+  amountMinor: money('amount_minor').notNull(),
+  createdAt: createdAt(),
 });
 
 export const loyaltyEntries = pgTable('loyalty_entries', {

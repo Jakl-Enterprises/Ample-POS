@@ -4,7 +4,7 @@ import { api } from '@/lib/api';
 import { formatMoney } from '@/lib/money';
 import { formatPercent } from '@/lib/pricing';
 import { formatDate, formatDateTime, zoneFinder } from '@/lib/time';
-import { can, PAYMENT_METHOD_LABELS, type CurrentTenant, type Location, type Sale } from '@/lib/types';
+import { can, PAYMENT_METHOD_LABELS, rewardLabel, type CurrentTenant, type Location, type Sale } from '@/lib/types';
 import { emailReceipt, type ReaderRefund } from '../../sales-actions';
 import { RefundForm } from './refund-form';
 import { SaleCustomer } from './sale-customer';
@@ -71,7 +71,7 @@ export default async function SalePage({ params }: { params: Promise<{ tenantId:
         )}
         <dl className="space-y-1 border-t border-stone-200 pt-2 text-sm">
           <Line label="Subtotal" value={money(sale.subtotalMinor - sale.discountMinor + sale.rewardMinor)} />
-          {sale.rewardMinor > 0 && <Line label={`Loyalty reward (${sale.rewardPoints} points)`} value={`−${money(sale.rewardMinor)}`} />}
+          {sale.rewardMinor > 0 && <Line label="Reward" value={`−${money(sale.rewardMinor)}`} />}
           <Line label={`Tax (${formatPercent(sale.taxRateBps)})`} value={money(sale.taxMinor)} />
           <Line label="Total" value={money(sale.totalMinor)} strong />
           {sale.payments
@@ -108,9 +108,9 @@ export default async function SalePage({ params }: { params: Promise<{ tenantId:
           <div className="max-w-sm">
             <SaleCustomer tenantId={tenantId} saleId={sale.id} customer={sale.customer} />
           </div>
-          {sale.loyalty && sale.status === 'completed' && (
+          {sale.rewards && sale.status === 'completed' && sale.rewards.earned.length > 0 && (
             <p className="text-sm text-stone-600">
-              Earned {sale.loyalty.earnedPoints} points on this sale · balance {sale.loyalty.balance}
+              Earned on this sale: {sale.rewards.earned.map((r) => rewardLabel(r, money)).join(', ')}
             </p>
           )}
         </section>

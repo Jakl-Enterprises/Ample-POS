@@ -4,7 +4,8 @@ import {
   formatMoney,
   parseMoney,
   quickCashAmounts,
-  rewardsUsable,
+  rewardLabel,
+  rewardPreview,
   storeCreditUsable,
   type CardOutcome,
   type ReaderChoice,
@@ -173,19 +174,17 @@ export default function Pay() {
         <View style={{ height: 1, backgroundColor: colors.border, marginVertical: 6 }} />
         <Line label="Subtotal" value={money(sale.subtotalMinor)} />
         {sale.discountMinor - sale.rewardMinor > 0 && <Line label="Discounts" value={`−${money(sale.discountMinor - sale.rewardMinor)}`} />}
-        {sale.rewardMinor > 0 && <Line label="Loyalty reward" value={`−${money(sale.rewardMinor)}`} />}
+        {sale.rewardMinor > 0 && <Line label="Reward" value={`−${money(sale.rewardMinor)}`} />}
         <Line label="Tax" value={money(sale.taxMinor)} />
         <Line label="Total" value={money(sale.totalMinor)} bold />
         {sale.paidMinor > 0 && <Line label="Paid" value={money(sale.paidMinor)} />}
       </View>
 
-      {sale.loyalty && sale.customer && nothingTaken && sale.pendingMinor === 0 && (
+      {sale.customer && nothingTaken && sale.pendingMinor === 0 && (sale.rewards?.programOn || sale.rewardMinor > 0) && (
         <View style={[styles.card, { gap: 8 }]}>
-          {sale.rewardPoints > 0 ? (
+          {sale.rewardMinor > 0 ? (
             <>
-              <Text>
-                Reward used: −{money(sale.rewardMinor)} ({sale.rewardPoints} points). {sale.loyalty.balance} points left.
-              </Text>
+              <Text>Reward used: −{money(sale.rewardMinor)}</Text>
               <Button
                 title="Take reward off"
                 variant="secondary"
@@ -194,30 +193,45 @@ export default function Pay() {
                 onPress={() => run('reward', async () => setSale(await checkout.removeReward(sale.id)))}
               />
             </>
-          ) : (
+          ) : sale.rewards && !sale.rewards.member ? (
+            sale.rewards.promptEnroll ? (
+              <>
+                <Text>{sale.customer.name} isn’t in the rewards program. Ask if they’d like to join.</Text>
+                <Button
+                  title="Join rewards"
+                  variant="secondary"
+                  busy={busy === 'reward'}
+                  disabled={!!busy}
+                  onPress={() =>
+                    run('reward', async () => {
+                      await checkout.enroll(sale.customer!.id);
+                      setSale(await checkout.getSale(sale.id));
+                    })
+                  }
+                />
+              </>
+            ) : null
+          ) : sale.rewards ? (
             <>
               <Text>
-                {sale.customer.name} has {sale.loyalty.balance} points.{' '}
-                {sale.loyalty.rewardsAvailable === 0
-                  ? `${sale.loyalty.rewardPoints - Math.max(0, sale.loyalty.balance)} more for ${money(sale.loyalty.rewardValueMinor)} off.`
-                  : `${sale.loyalty.rewardPoints} points = ${money(sale.loyalty.rewardValueMinor)} off.`}
+                {sale.customer.name}: {money(Math.max(0, sale.rewards.progressMinor))} of {money(sale.rewards.thresholdMinor)} toward the next reward.
               </Text>
-              {rewardsUsable(sale) > 0 && (
-                <View style={[styles.row, { flexWrap: 'wrap' }]}>
-                  {Array.from({ length: Math.min(rewardsUsable(sale), 3) }, (_, i) => i + 1).map((n) => (
+              <View style={[styles.row, { flexWrap: 'wrap' }]}>
+                {sale.rewards.openRewards
+                  .filter((r) => r.usable)
+                  .map((r) => (
                     <Button
-                      key={n}
-                      title={`Use ${money(n * sale.loyalty!.rewardValueMinor)}`}
+                      key={r.id}
+                      title={`Use ${rewardLabel(r, money)}${r.kind === 'percent' ? ` (−${money(rewardPreview(r, sale))})` : ''}`}
                       variant="secondary"
                       busy={busy === 'reward'}
-                      disabled={!!busy}
-                      onPress={() => run('reward', async () => setSale(await checkout.redeemReward(sale.id, n)))}
+                      disabled={!!busy || rewardPreview(r, sale) === 0}
+                      onPress={() => run('reward', async () => setSale(await checkout.redeemReward(sale.id, r.id)))}
                     />
                   ))}
-                </View>
-              )}
+              </View>
             </>
-          )}
+          ) : null}
         </View>
       )}
 
@@ -480,9 +494,10 @@ function Paid({ sale, change, onNewSale }: { sale: Sale; change: number | null; 
         <Text style={{ fontSize: 16, color: colors.muted }}>Receipt #{sale.receiptNumber}</Text>
         <Text style={{ fontSize: 32, fontWeight: '700', color: colors.brand }}>{money(sale.totalMinor)}</Text>
         <Text style={styles.muted}>Paid in full</Text>
-        {sale.loyalty && sale.customer && (
+        {sale.rewards?.notifyEarned && sale.customer && sale.rewards.earned.length > 0 && (
           <Text>
-            {sale.customer.name} earned {sale.loyalty.earnedPoints} points · balance {sale.loyalty.balance}
+            {sale.customer.name} earned {sale.rewards.earned.length === 1 ? 'a reward' : `${sale.rewards.earned.length} rewards`}:{' '}
+            {sale.rewards.earned.map((r) => rewardLabel(r, money)).join(', ')}
           </Text>
         )}
       </View>

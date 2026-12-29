@@ -22,7 +22,7 @@ devices and an audit trail.
 | 6 | Team members added by hand, with PIN sign-in and clock-in | **Done** |
 | 7 | Subscription billing tied to enabled modules | **Done** |
 | 8 | Customers: profiles, purchase history, receipts to the customer | **Done** |
-| 9 | Loyalty rewards: points on spending, rewards at the register | **Done** |
+| 9 | Loyalty rewards: a reward at each spending threshold, used at the register | **Done** |
 | 10 | Gift cards: sell, reload, pay with, refund | **Done** |
 | 11 | Purchase orders: suppliers, ordering, receiving into stock | **Done** |
 | 12 | New web hub layout: top menus, own quick links, global search (stage 1 of 3) | **Done** |
@@ -104,7 +104,7 @@ the screen. Search results for items and customers open them this way.
 Saving uses the same server actions and permissions as before (the API checks
 them); without the permission the panel is read-only. The full pages are still
 there (*Open full page*) for price levels, suppliers, reorder points, store
-credit, pricing, loyalty and history.
+credit, pricing, rewards and history.
 
 ## The dashboard
 
@@ -340,25 +340,49 @@ who buy from the business.
 
 ## Loyalty rewards
 
-The **Loyalty rewards** tool (included in every plan, needs Customers) gives customers points
-for what they spend and lets them use the points for money off.
+The **Loyalty rewards** tool (included in every plan, needs Customers) runs a
+rewards program: customers who join build up spending toward a threshold, and
+each time they reach it they earn a reward they can use on a later sale. It has
+its own **Rewards** menu (for `loyalty.manage`): **Overview**, **Members**,
+**Redemption History** and **Program Settings**.
 
-- **Earning:** when a sale with a customer is paid, they earn points on whole
-  dollars spent after discounts and before tax (default 1 point per $1).
-  Refunds take back the points for what was refunded. Changing the customer
-  on a paid sale moves its points. Sales made while the tool was off don't
-  earn.
-- **Using points:** on the payment step (web register or register app), before
-  any payment, *Use reward* takes money off (default 100 points = $5). The
-  reward is a discount spread over the sale's lines, so tax is charged on
-  what's left. It can be taken back off until a payment is made. A voided
-  sale gives the points back. A reward can't be worth more than the items.
-- **Records:** points are kept in an append-only ledger
-  (`loyalty_entries`), so a balance can always be traced. Customer pages show
-  the balance and history. Managers (`loyalty.manage`) set the rates on the
-  Loyalty page and can add or take away points with a reason.
-- **Receipts** show the reward as its own row, plus points earned and the
-  new balance.
+- **Program Settings:** an on/off switch (off: nothing earns, no prompts, no
+  reward can be used; rewards and settings are kept). *Earning:* the purchase
+  threshold (default $100), the reward as $ off or % off the sale it's used on
+  (default $5), and when rewards expire (none, 15, 30, 60, 90 days or custom,
+  counted from the day it's earned). *Spending past the threshold*, one of
+  three: earn every reward reached and carry the rest ($250 on $100 earns 2,
+  carries $50); earn one per sale and carry the rest; or earn one and start
+  again from $0. *Purchase tracking period:* a start date and an end date or
+  *No end date*. *Program options:* enroll every customer automatically, prompt
+  the cashier to enroll a customer who isn't a member, tell the cashier when a
+  sale earns a reward, and hold new rewards for N days before they can be used.
+- **Earning:** when a member's sale is paid, what they spent after discounts and
+  before tax counts toward the threshold, if the sale's local date is in the
+  tracking period and they joined before it. Gift cards and payments on account
+  don't count. A refund takes its share back, which can take progress below $0;
+  rewards already earned stay. Changing the customer on a paid sale moves its
+  credit. Each sale's credit is kept in an append-only ledger
+  (`reward_credits`), so it always adds up to what the sale counts for now.
+- **Using a reward:** on the payment step (web register or register app),
+  before any payment, the cashier taps one of the customer's usable rewards and
+  the whole reward goes on the sale: a dollar reward takes no more than the
+  items come to; a percent reward takes that share of them. It's a discount
+  spread over the lines, so tax is charged on what's left. It can be taken back
+  off until a payment is made, and a voided sale gives it back. One reward per
+  sale. Older register apps that send no reward id get the oldest usable one.
+- **Members, history and corrections:** customers join from the register prompt
+  or their page. Customer pages show progress and every reward; managers can
+  issue a dollar reward by hand or void an open one, each with a reason, and
+  take someone out of the program (their open rewards stay). Every change is
+  in the audit log.
+- **Receipts** show the reward as its own row, the rewards the sale earned and
+  how far the customer is from the next one.
+- **From points (migration 0056):** the old points program is replaced. Each
+  customer's points balance became one open dollar reward at the business's old
+  rate (100 points = $5 unless changed), usable at once and never expiring, and
+  they joined the program; the points ledger is kept as history with a closing
+  adjustment. Businesses that had the tool on start with the program on.
 
 ## Gift cards
 
@@ -382,7 +406,7 @@ register and takes them as payment.
   minutes per person). Managers (`giftcards.manage`) see full codes and
   history, give out cards without a sale, adjust balances with a reason, and
   void lost or stolen cards.
-- Gift card purchases don't earn loyalty points (spending the card does), and
+- Gift card purchases don't count toward rewards (spending the card does), and
   aren't counted as product sales in reports. Register summaries and the sales
   report show gift card payments separately.
 
@@ -949,8 +973,11 @@ a business's data in from another system, starting with **QuickBooks POS**.
   with the file's balance; an existing one gets an adjustment up or down to it.
   Undo voids new cards that haven't been spent and reverses the adjustments.
 - **Loyalty points** (needs Loyalty on): matched to an existing customer by
-  email, then phone, then a name only one customer has. The balance is set to
-  the file's number with an `adjust` entry; undo reverses it.
+  email, then phone, then a name only one customer has. The file's points
+  become one open dollar reward at the points rate (100 points = $5 unless
+  changed) and the customer joins the program. Importing again replaces an
+  unused reward from an earlier points import; undo voids the reward (unless
+  it was used) and puts back the one it replaced.
 - **Transaction history** goes into `sales_history`, not `sales`: it never touches
   stock, payments, tills or receipts numbering. Lines are linked to products by
   SKU and to customers by email or name where they match. It counts in
@@ -1014,7 +1041,7 @@ a business's data in from another system, starting with **QuickBooks POS**.
   the migration*): for each import, what the file said against what Ample POS
   has now, found the same way the import matched them. Items, units on hand,
   inventory value at cost and at retail; customers; suppliers; gift cards and
-  balances owed; loyalty points owed; store credit and charge account
+  balances owed; rewards from loyalty points; store credit and charge account
   balances; sales lines, receipts, sales and tax.
   Every line that differs (missing, price, cost, on hand, balance, points) is
   listed, and the whole report downloads as CSV. The owner signs it off

@@ -40,7 +40,7 @@ const KIND = {
   customers: 'Customers',
   suppliers: 'Suppliers',
   gift_cards: 'Gift card balances',
-  loyalty: 'Loyalty points',
+  loyalty: 'Loyalty points (as rewards)',
   sales: 'Transaction history',
 } as const;
 

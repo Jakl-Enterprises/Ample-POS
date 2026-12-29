@@ -111,8 +111,8 @@ export async function CustomerPanel({
         customer.note && <p className="text-sm">{customer.note}</p>
       )}
       <p className="text-xs text-stone-500">
-        Store credit and account changes, pricing, loyalty points and their
-        history are on the full page.
+        Store credit and account changes, pricing, rewards and their history are
+        on the full page.
       </p>
     </SidePanel>
   );
