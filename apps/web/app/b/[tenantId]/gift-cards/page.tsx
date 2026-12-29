@@ -19,7 +19,7 @@ export default async function GiftCardsPage({ params, searchParams }: { params: 
   const outstanding = cards.filter((c) => c.status === 'active').reduce((n, c) => n + c.balanceMinor, 0);
 
   return (
-    <div className="max-w-5xl space-y-6">
+    <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold">Gift cards</h1>
         <p className="mt-1 text-stone-600">Sell gift cards at the register (“Sell a gift card”) and take them as payment.</p>

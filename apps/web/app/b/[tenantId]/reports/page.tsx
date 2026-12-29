@@ -49,7 +49,7 @@ export default async function ReportsPage({
   ]);
 
   return (
-    <div className="max-w-5xl space-y-6">
+    <div className="space-y-6">
       <h1 className="text-2xl font-semibold">Reports</h1>
       <form className="flex flex-wrap items-end gap-2">
         <label className="text-sm">

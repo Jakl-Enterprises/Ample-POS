@@ -62,7 +62,7 @@ export function HubShell({
         />
         <div className="min-w-0 flex-1 overflow-y-auto" id="hub-content">
           <DashboardSearch tenantId={tenantId} base={base} />
-          <main className="mx-auto max-w-6xl px-4 py-8 sm:px-8">{children}</main>
+          <main className="px-4 py-6 sm:px-6">{children}</main>
         </div>
       </div>
     </div>

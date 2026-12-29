@@ -52,7 +52,7 @@ export default async function RedemptionHistoryPage({
   const filtered = Boolean(search || from || to);
 
   return (
-    <div className="max-w-5xl space-y-6">
+    <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold">Redemption History</h1>
         <p className="mt-1 text-stone-600">Every reward applied to a sale</p>

@@ -52,6 +52,7 @@ export async function createProduct(tenantId: string, _: ActionState, form: Form
         name: name ?? 'Default',
         sku: str(form, `v${i}.sku`) ?? null,
         priceMinor: money(form, `v${i}.price`, `Price for ${name ?? 'variant'}`, true),
+        costMinor: money(form, `v${i}.cost`, `Cost for ${name ?? 'variant'}`, false),
         barcodes: barcodes(str(form, `v${i}.barcodes`)),
         trackInventory: form.get('trackInventory') !== 'off',
       });
@@ -59,11 +60,86 @@ export async function createProduct(tenantId: string, _: ActionState, form: Form
     ({ id } = await api<{ id: string }>('/catalog/products', {
       tenantId,
       method: 'POST',
-      body: { name: str(form, 'name'), category: str(form, 'category') ?? null, quickKey: form.get('quickKey') === 'on', variants },
+      body: {
+        name: str(form, 'name'),
+        description: str(form, 'description') ?? null,
+        category: str(form, 'category') ?? null,
+        quickKey: form.get('quickKey') === 'on',
+        variants,
+      },
     }));
   });
   if (result?.error) return result;
-  redirect(`/b/${tenantId}/catalog/${id}`);
+  // Back to the Items list with the new item open in the panel.
+  revalidatePath(`/b/${tenantId}/catalog`, 'layout');
+  redirect(`/b/${tenantId}/catalog?open=${id}`);
+}
+
+/**
+ * The panel's Edit form: the item's details and, for an item sold as one variant, its codes and prices.
+ * On success the panel goes back to showing the item (`doneHref`).
+ */
+export async function saveItem(
+  tenantId: string,
+  productId: string,
+  productVersion: number,
+  variant: { id: string; version: number } | null,
+  doneHref: string,
+  _: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  const result = await guard(async () => {
+    const variantBody = variant
+      ? {
+          version: variant.version,
+          sku: str(form, 'sku') ?? null,
+          priceMinor: money(form, 'price', 'Price', true),
+          costMinor: money(form, 'cost', 'Cost', false),
+          barcodes: barcodes(str(form, 'barcodes')),
+        }
+      : null;
+    await api(`/catalog/products/${productId}`, {
+      tenantId,
+      method: 'PATCH',
+      body: {
+        version: productVersion,
+        name: str(form, 'name'),
+        category: str(form, 'category') ?? null,
+        description: str(form, 'description') ?? null,
+        status: str(form, 'status'),
+        quickKey: form.get('quickKey') === 'on',
+      },
+    });
+    if (variant && variantBody) await api(`/catalog/variants/${variant.id}`, { tenantId, method: 'PATCH', body: variantBody });
+    revalidatePath(`/b/${tenantId}/catalog`, 'layout');
+  });
+  if (result?.error) return result;
+  redirect(doneHref.startsWith(`/b/${tenantId}/`) ? doneHref : `/b/${tenantId}/catalog`);
+}
+
+/** Largest photo the browser may send; the API shrinks and re-encodes it. */
+const IMAGE_MAX_BYTES = 8 * 1024 * 1024;
+
+export async function uploadItemImage(tenantId: string, productId: string, _: ActionState, form: FormData): Promise<ActionState> {
+  const file = form.get('image');
+  if (!(file instanceof File) || file.size === 0) return { error: 'Choose a photo' };
+  if (file.size > IMAGE_MAX_BYTES) return { error: 'The photo must be 8 MB or smaller' };
+  const data = Buffer.from(await file.arrayBuffer()).toString('base64');
+  return guard(async () => {
+    await api(`/catalog/products/${productId}/images`, { tenantId, method: 'POST', body: { data } });
+    revalidatePath(`/b/${tenantId}/catalog`, 'layout');
+    return { ok: 'Photo added' };
+  });
+}
+
+export async function makeMainItemImage(tenantId: string, imageId: string): Promise<void> {
+  await api(`/catalog/images/${imageId}/main`, { tenantId, method: 'POST' });
+  revalidatePath(`/b/${tenantId}/catalog`, 'layout');
+}
+
+export async function removeItemImage(tenantId: string, imageId: string): Promise<void> {
+  await api(`/catalog/images/${imageId}`, { tenantId, method: 'DELETE' });
+  revalidatePath(`/b/${tenantId}/catalog`, 'layout');
 }
 
 export async function updateProduct(tenantId: string, productId: string, version: number, _: ActionState, form: FormData): Promise<ActionState> {

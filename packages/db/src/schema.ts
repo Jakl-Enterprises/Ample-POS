@@ -197,6 +197,21 @@ export const productVariants = pgTable('product_variants', {
   updatedAt: updatedAt(),
 });
 
+// Item photos (migration 0057): WebP re-encoded on the server; lowest position is the main photo.
+export const productImages = pgTable('product_images', {
+  tenantId: uuid('tenant_id').notNull(),
+  id: uuid('id').primaryKey().defaultRandom(),
+  productId: uuid('product_id').notNull(),
+  position: integer('position').notNull(),
+  contentType: text('content_type').notNull().default('image/webp'),
+  bytes: bytea('bytes').notNull(),
+  thumb: bytea('thumb').notNull(),
+  width: integer('width').notNull(),
+  height: integer('height').notNull(),
+  createdBy: uuid('created_by'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const variantBarcodes = pgTable(
   'variant_barcodes',
   {

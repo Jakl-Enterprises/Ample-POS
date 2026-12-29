@@ -56,7 +56,7 @@ export default async function ReconciliationPage({ params }: { params: Promise<{
   const allMatch = summary.imports > 0 && summary.matching === summary.checks && summary.differences === 0;
 
   return (
-    <div className="max-w-5xl space-y-6">
+    <div className="space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <Link href={`/b/${tenantId}/import`} className="text-sm text-stone-500 hover:underline">

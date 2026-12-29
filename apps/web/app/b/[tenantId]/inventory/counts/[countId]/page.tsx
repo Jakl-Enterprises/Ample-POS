@@ -21,7 +21,7 @@ export default async function CountPage({ params }: { params: Promise<{ tenantId
   const isOpen = count.status === 'open';
 
   return (
-    <div className="max-w-5xl space-y-6">
+    <div className="space-y-6">
       <Link href={`/b/${tenantId}/inventory/counts`} className="text-sm text-stone-500 hover:underline">
         ← Counts
       </Link>

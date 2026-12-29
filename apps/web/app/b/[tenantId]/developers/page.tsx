@@ -78,7 +78,7 @@ export default async function DevelopersPage({ params }: { params: Promise<{ ten
   const base = await publicApiBase();
 
   return (
-    <div className="max-w-5xl space-y-8">
+    <div className="space-y-8">
       <header>
         <h1 className="text-2xl font-semibold">API & webhooks</h1>
         <p className="mt-1 max-w-3xl text-stone-600">

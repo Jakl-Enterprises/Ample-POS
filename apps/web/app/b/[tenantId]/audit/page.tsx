@@ -20,7 +20,7 @@ export default async function AuditPage({
   const tz = homeTimeZone(locations);
 
   return (
-    <div className="max-w-4xl space-y-6">
+    <div className="space-y-6">
       <h1 className="text-2xl font-semibold">Audit log</h1>
       <div className="card overflow-x-auto">
         <table className="w-full text-sm">

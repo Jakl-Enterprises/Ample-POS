@@ -51,7 +51,7 @@ export default async function DevicesPage({ params }: { params: Promise<{ tenant
   };
 
   return (
-    <div className="max-w-5xl space-y-10">
+    <div className="space-y-10">
       <h1 className="text-2xl font-semibold">Devices</h1>
 
       <section className="space-y-3">

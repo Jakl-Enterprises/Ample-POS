@@ -22,7 +22,7 @@ export default async function CountsPage({ params }: { params: Promise<{ tenantI
   const locations = allLocations.filter((l) => !l.archivedAt);
 
   return (
-    <div className="max-w-4xl space-y-6">
+    <div className="space-y-6">
       <h1 className="text-2xl font-semibold">Counts</h1>
       {locations.length > 0 && (
         <ActionForm action={startCount.bind(null, tenantId)} className="card flex flex-wrap gap-2">

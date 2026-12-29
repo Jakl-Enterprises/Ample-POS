@@ -71,6 +71,8 @@ packages/sync    API client and offline sync engine shared by devices
   `billing.manage`), then Switch business and Sign out. These pages are not in
   the Settings menu and can't be quick links. `GET /navigation` returns them
   as `account`, apart from the top menus in `sections`.
+- **Width.** Pages use the full width of the window, as lists, tables and
+  dashboards need the room; forms and settings keep a comfortable reading width.
 
 ## Wording: sale vs. transaction
 
@@ -88,11 +90,11 @@ reopens it, and the list's search and filters stay), the row is highlighted,
 and Close or Escape goes back to the list. On a phone or tablet the panel fills
 the screen. Search results for items and customers open them this way.
 
-- **Item**: name, category, status, description, register button, and each
-  variant's name, SKU, price, cost, barcodes and status; add a variant. With
-  Inventory on (and `inventory.read`), it shows stock on hand at each open
-  location per variant, with totals and low stock marked
-  (`GET /inventory/products/:id/levels`).
+- **Item**: shown read-only (photos, description, category, item #, UPC, price,
+  cost, variants, main vendor and vendor item #) until *Edit*, which turns the
+  panel into the forms; saving or *Cancel* goes back. With Inventory on (and
+  `inventory.read`), it shows stock on hand at each open location per variant,
+  with totals and low stock marked (`GET /inventory/products/:id/levels`).
 - **Customer**: visits, spending and balances; name, email, phone and note.
 - **Team member**: role and status, a new starting PIN, or a password reset link.
 - **Supplier**: name, contact, email, phone and notes; archive or restore; their
@@ -148,6 +150,24 @@ credit, pricing, rewards and history.
 
 ## How inventory works
 
+- **Items page** (Inventory → Items, `catalog.read`). Cards for Total Items
+  (active), Total Quantity and Inventory Value (on hand × full price; both
+  need Inventory and `inventory.read`), and Needs Web Sync (coming with Sync to
+  Web). A category and status filter, search by title, item #, UPC or
+  description, *Export* (CSV, one row per variant, with the same filters),
+  *Add New Item* and *Print Tags* (coming). One row per product; several
+  variants show as "3 variants" with the price range and total quantity.
+  Ticking rows selects them for *Bulk Actions* (Sync to Web and Print Tags,
+  both coming) and opens the last one ticked in the panel; clicking a row
+  opens it too. API: `GET /catalog/items`, `/catalog/items/summary`,
+  `/catalog/items/categories`, `/catalog/items/export.csv`.
+- **Item photos.** Up to 10 per item; the first is the main one, shown in the
+  list. Uploads (PNG, JPEG or WebP by their bytes, up to 8 MB) are shrunk to fit
+  1200 px and re-encoded as WebP, which drops camera and location data, with a
+  160 px square copy for lists. They are stored in the database per business
+  and served only to its members (`GET /catalog/images/:id?size=thumb`);
+  `POST /catalog/products/:id/images`, `POST /catalog/images/:id/main` and
+  `DELETE /catalog/images/:id` need `catalog.manage`.
 - **Products and variants.** Every product has at least one variant (the sellable
   item). Variants carry the SKU, price and cost in integer cents, and any number
   of barcodes. SKUs and barcodes are unique within a business.
