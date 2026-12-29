@@ -204,8 +204,10 @@ suppliers.
   `pos.register.manage`; Owner and Manager have it): it lists every shift with
   expected and counted cash, and each open register has *Cash counted* and
   *Close*; the over/short shows after closing. The Transactions page lists
-  transactions only. Cashiers can still close their own register on a paired
-  tablet.
+  transactions only. Only managers close registers, on the web or a tablet:
+  the server refuses anyone without `pos.register.manage`, and a cashier's
+  tablet doesn't show *Close register* (Switch user to a manager's PIN to
+  close).
 - **Custom items and price changes** (needs `pos.price_override`; Owner and
   Manager have it). *Custom item* beside the search box rings up something
   that isn't in the catalog: a description, price and quantity. It's taxed
