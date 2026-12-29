@@ -21,6 +21,7 @@ interface Store {
   /** "T-shirt" variants: Small and Large. */
   small: string;
   large: string;
+  productId: string;
 }
 
 async function setupStore(): Promise<Store> {
@@ -46,6 +47,7 @@ async function setupStore(): Promise<Store> {
     warehouseId: warehouse.body.id,
     small: product.body.variants[0].id,
     large: product.body.variants[1].id,
+    productId: product.body.id,
   };
 }
 
@@ -161,6 +163,28 @@ describe('inventory ledger', () => {
       ['transfer_out', -4],
       ['receive', 10],
     ]);
+  });
+
+  it('lists one item’s stock at every open location', async () => {
+    const { owner, storeId, warehouseId, small, large, productId } = await setupStore();
+    await owner.post('/inventory/receipts', { locationId: warehouseId, lines: [{ variantId: small, quantity: 7 }] }).expect(201);
+    const closed = await owner.post('/locations', { name: 'Closed', timezone: 'UTC' }).expect(201);
+    await owner.patch(`/locations/${closed.body.id}`, { archived: true }).expect(200);
+    const { levels } = (await owner.get(`/inventory/products/${productId}/levels`).expect(200)).body;
+    const at = (variantId: string, locationId: string) =>
+      levels.find((x: { variantId: string; locationId: string }) => x.variantId === variantId && x.locationId === locationId)?.onHand;
+    expect(levels).toHaveLength(4); // 2 variants × 2 open locations; the archived one is left out
+    expect(at(small, warehouseId)).toBe(7);
+    expect(at(small, storeId)).toBe(0);
+    expect(at(large, storeId)).toBe(0);
+    // Another business sees nothing; a bad id is a 400.
+    const stranger = await Client.signIn(app);
+    await stranger.createBusiness();
+    await stranger.put('/modules/catalog', { enabled: true }).expect(200);
+    await stranger.put('/modules/inventory', { enabled: true }).expect(200);
+    await stranger.post('/locations', { name: 'Theirs', timezone: 'UTC' }).expect(201);
+    expect((await stranger.get(`/inventory/products/${productId}/levels`).expect(200)).body.levels).toEqual([]);
+    await owner.get('/inventory/products/not-a-uuid/levels').expect(400);
   });
 
   it('applies a retried request only once', async () => {

@@ -89,7 +89,10 @@ and Close or Escape goes back to the list. On a phone or tablet the panel fills
 the screen. Search results for items and customers open them this way.
 
 - **Item**: name, category, status, description, register button, and each
-  variant's name, SKU, price, cost, barcodes and status; add a variant.
+  variant's name, SKU, price, cost, barcodes and status; add a variant. With
+  Inventory on (and `inventory.read`), it shows stock on hand at each open
+  location per variant, with totals and low stock marked
+  (`GET /inventory/products/:id/levels`).
 - **Customer**: visits, spending and balances; name, email, phone and note.
 - **Team member**: role and status, a new starting PIN, or a password reset link.
 - **Supplier**: name, contact, email, phone and notes; archive or restore; their
