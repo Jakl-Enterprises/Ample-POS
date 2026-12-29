@@ -84,7 +84,7 @@ export default async function ImportPage({ params, searchParams }: { params: Pro
   const assistantVersion = hasAssistant ? readAssistantVersion() : null;
 
   return (
-    <div className="max-w-5xl space-y-8">
+    <div className="space-y-8">
       <header>
         <h1 className="text-2xl font-semibold">Import & export</h1>
         <p className="mt-1 max-w-3xl text-stone-600">

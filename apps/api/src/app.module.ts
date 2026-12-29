@@ -1,6 +1,8 @@
 import { DynamicModule, Module } from '@nestjs/common';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { CatalogController } from './catalog/catalog.controller';
+import { ItemsController } from './catalog/items.controller';
+import { ProductImagesController } from './catalog/product-images.controller';
 import { CustomersController } from './customers/customers.controller';
 import { ItemDetailsController } from './catalog/item-details.controller';
 import { ItemDetails } from './catalog/item-details.service';
@@ -131,6 +133,8 @@ export class AppModule {
         AuditController,
         DashboardController,
         CatalogController,
+        ItemsController,
+        ProductImagesController,
         InventoryController,
         CountsController,
         RegistersController,

@@ -67,7 +67,7 @@ export default async function InventoryPage({
   );
 
   return (
-    <div className="max-w-5xl space-y-6">
+    <div className="space-y-6">
       <h1 className="text-2xl font-semibold">Stock levels</h1>
       <form className="flex flex-wrap gap-2">
         <select name="location" defaultValue={location.id} className="input w-48">

@@ -46,7 +46,7 @@ export default async function ReceiptsPage({ params }: { params: Promise<{ tenan
   };
   const editable = can(current.membership.permissions, 'pos.receipts.manage') && !current.support;
   return (
-    <div className="max-w-6xl space-y-6">
+    <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold">Receipt Designer</h1>
         <p className="mt-1 max-w-2xl text-sm text-stone-600">

@@ -36,7 +36,7 @@ export default async function ReorderPage({
   const count = groups.reduce((n, g) => n + g.items.length, 0);
 
   return (
-    <div className="max-w-5xl space-y-6">
+    <div className="space-y-6">
       <div>
         <Link
           href={`/b/${tenantId}/purchasing`}

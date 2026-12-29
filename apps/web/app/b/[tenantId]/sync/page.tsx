@@ -57,7 +57,7 @@ export default async function SyncPage({
   const wooPanel = <WooPanel tenantId={tenantId} status={woo} locations={locations} tz={tz} />;
 
   return (
-    <div className="max-w-4xl space-y-8">
+    <div className="space-y-8">
       <div className="space-y-1">
         <h1 className="text-2xl font-semibold">Website sync</h1>
         <p className="text-sm text-stone-600">Keep products and stock in step with a Shopify or WooCommerce store. You can connect one of each.</p>

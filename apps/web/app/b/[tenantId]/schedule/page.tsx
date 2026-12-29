@@ -140,7 +140,7 @@ export default async function SchedulePage({
       : "rounded-md px-3 py-1 text-stone-600 hover:text-stone-900";
 
   return (
-    <div className="max-w-6xl space-y-6">
+    <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">Schedule</h1>
         <div className="flex flex-wrap items-center gap-2 text-sm">

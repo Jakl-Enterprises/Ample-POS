@@ -45,7 +45,7 @@ export default async function SalesHistory({
   const filtered = Object.values(filters).some(Boolean);
 
   return (
-    <div className="max-w-6xl space-y-6">
+    <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold">Transaction history</h1>
         <p className="mt-1 text-sm text-stone-600">Every transaction, newest first: rung up in Ample POS or imported from your previous system.</p>

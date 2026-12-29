@@ -47,7 +47,7 @@ export default async function CustomersPage({
 
   return (
     <WithPanel panel={panel}>
-      <div className="max-w-5xl space-y-6">
+      <div className="space-y-6">
         <h1 className="text-2xl font-semibold">Customers</h1>
         {deleted && (
           <p className="card border-teal-200 bg-teal-50 text-sm">

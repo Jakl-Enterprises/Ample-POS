@@ -35,7 +35,7 @@ export default async function PurchaseOrderPage({
     order.status === "ordered" || order.status === "partially_received";
 
   return (
-    <div className="max-w-5xl space-y-6">
+    <div className="space-y-6">
       <Link
         href={`/b/${tenantId}/purchasing`}
         className="text-sm text-stone-500 hover:underline"

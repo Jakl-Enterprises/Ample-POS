@@ -28,7 +28,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ tenan
   const hasAccounts = storeCreditMinor !== 0 || chargeMinor !== 0 || customer.accountEntries.length > 0 || customer.chargeLimitMinor !== null;
 
   return (
-    <div className="max-w-4xl space-y-6">
+    <div className="space-y-6">
       <Link href={`/b/${tenantId}/customers`} className="text-sm text-stone-500 hover:underline">
         ← Customers
       </Link>

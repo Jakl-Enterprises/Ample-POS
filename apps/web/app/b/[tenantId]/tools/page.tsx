@@ -10,7 +10,7 @@ export default async function ToolsPage({ params }: { params: Promise<{ tenantId
   const names = new Map(modules.map((m) => [m.id, m.name]));
 
   return (
-    <div className="max-w-4xl">
+    <div>
       <h1 className="text-2xl font-semibold">Modules</h1>
       <p className="mt-1 text-sm text-stone-600">
         Turn on the modules your business needs. You can change this any time, and you only pay for what’s on.

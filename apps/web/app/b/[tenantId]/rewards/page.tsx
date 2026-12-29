@@ -57,7 +57,7 @@ export default async function RewardsOverviewPage({
   ];
 
   return (
-    <div className="max-w-5xl space-y-6">
+    <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold">Rewards Overview</h1>

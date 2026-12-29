@@ -22,7 +22,7 @@ export default async function RegisterPage({ params }: { params: Promise<{ tenan
   const location = locations.find((l) => l.id === session.locationId);
 
   return (
-    <div className="max-w-6xl space-y-4">
+    <div className="space-y-4">
       <div className="flex items-baseline justify-between">
         <h1 className="text-2xl font-semibold">Register · {session.locationName}</h1>
         <a href={`/b/${tenantId}/sales`} className="text-sm text-stone-500 hover:underline">

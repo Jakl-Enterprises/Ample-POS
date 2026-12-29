@@ -1,186 +1,282 @@
 import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
+import { Icon } from "@/components/icons";
 import { panelHref, WithPanel } from "@/components/panel/side-panel";
 import { api } from "@/lib/api";
 import { formatMoney } from "@/lib/money";
 import {
   can,
   type CurrentTenant,
+  type ItemRow,
+  type ItemsSummary,
   type PriceLevelName,
-  type Product,
 } from "@/lib/types";
-import { createProduct, renamePriceLevels } from "../catalog-actions";
-import { ProductPanel } from "./product-panel";
+import { renamePriceLevels } from "../catalog-actions";
+import { ItemsTable } from "./items-table";
+import { NewItemPanel, ProductPanel } from "./product-panel";
 
-export default async function CatalogPage({
+const PAGE_SIZE = 50;
+/** The category filter's "no category" choice (matches the API). */
+const NO_CATEGORY = "__none__";
+
+interface ItemsList {
+  items: ItemRow[];
+  total: number;
+  stock: boolean;
+  nextOffset: number | null;
+}
+
+export default async function ItemsPage({
   params,
   searchParams,
 }: {
   params: Promise<{ tenantId: string }>;
-  searchParams: Promise<{ search?: string; status?: string; open?: string }>;
+  searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const { tenantId } = await params;
   const sp = await searchParams;
-  const { search = "", status = "active", open } = sp;
-  const qs = new URLSearchParams({
+  const search = sp.search ?? "";
+  const status = ["active", "archived", "all"].includes(sp.status ?? "")
+    ? sp.status!
+    : "active";
+  const category = sp.category ?? "";
+  const page = Math.max(1, Math.min(20000, Number(sp.page) || 1));
+  const filters = {
     status,
-    limit: "200",
     ...(search ? { search } : {}),
+    ...(category ? { category } : {}),
+  };
+  const qs = new URLSearchParams({
+    ...filters,
+    limit: String(PAGE_SIZE),
+    offset: String((page - 1) * PAGE_SIZE),
   });
-  const [current, { products }] = await Promise.all([
+  const [current, list, summary, cats] = await Promise.all([
     api<CurrentTenant>("/tenant", { tenantId }),
-    api<{ products: Product[] }>(`/catalog/products?${qs}`, { tenantId }),
+    api<ItemsList>(`/catalog/items?${qs}`, { tenantId }),
+    api<ItemsSummary>("/catalog/items/summary", { tenantId }),
+    api<{
+      categories: { name: string; items: number }[];
+      uncategorized: number;
+    }>("/catalog/items/categories", { tenantId }),
   ]);
   const currency = current.tenant.currency;
+  const money = (n: number) => formatMoney(n, currency);
   const canManage = can(current.membership.permissions, "catalog.manage");
   const path = `/b/${tenantId}/catalog`;
-  const hrefFor = (id: string | null) =>
-    panelHref(path, { search: sp.search, status: sp.status }, id);
-
-  const priceRange = (p: Product) => {
-    const prices = p.variants
-      .filter((v) => v.status === "active")
-      .map((v) => v.priceMinor);
-    if (!prices.length) return "—";
-    const [lo, hi] = [Math.min(...prices), Math.max(...prices)];
-    return lo === hi
-      ? formatMoney(lo, currency)
-      : `${formatMoney(lo, currency)} – ${formatMoney(hi, currency)}`;
+  // The address keeps the filters and page, so a reload or a shared link shows the same list.
+  const keep = {
+    search: sp.search,
+    status: sp.status,
+    category: sp.category,
+    page: page > 1 ? String(page) : undefined,
   };
+  const hrefFor = (id: string | null) => panelHref(path, keep, id);
+  const pageHref = (n: number) =>
+    panelHref(
+      path,
+      { ...keep, page: n > 1 ? String(n) : undefined, open: sp.open },
+      sp.open ?? null,
+    );
+  const exportHref = `${path}/export?${new URLSearchParams(filters)}`;
+  const first = list.total ? (page - 1) * PAGE_SIZE + 1 : 0;
+  const last = (page - 1) * PAGE_SIZE + list.items.length;
+
+  const cards = [
+    {
+      label: "Total Items",
+      value: summary.totalItems.toLocaleString("en-US"),
+      icon: "box" as const,
+    },
+    {
+      label: "Total Quantity",
+      value:
+        summary.totalQuantity == null
+          ? "—"
+          : summary.totalQuantity.toLocaleString("en-US"),
+      icon: "layers" as const,
+    },
+    {
+      label: "Inventory Value",
+      value:
+        summary.inventoryValueMinor == null
+          ? "—"
+          : money(summary.inventoryValueMinor),
+      icon: "chart" as const,
+      note: "At full price",
+    },
+    {
+      label: "Needs Web Sync",
+      value: "—",
+      icon: "sync" as const,
+      note: "Coming with Sync to Web",
+    },
+  ];
+
+  let panel = null;
+  if (sp.new === "1" && canManage)
+    panel = <NewItemPanel tenantId={tenantId} closeHref={hrefFor(null)} />;
+  else if (sp.open)
+    panel = (
+      <ProductPanel
+        tenantId={tenantId}
+        productId={sp.open}
+        closeHref={hrefFor(null)}
+        viewHref={hrefFor(sp.open)}
+        editHref={`${hrefFor(sp.open)}&edit=1`}
+        editing={sp.edit === "1" && canManage}
+        currency={currency}
+        canManage={canManage}
+      />
+    );
 
   return (
-    <WithPanel
-      panel={
-        open ? (
-          <ProductPanel
-            tenantId={tenantId}
-            productId={open}
-            closeHref={hrefFor(null)}
-            currency={currency}
-            canManage={canManage}
-          />
-        ) : null
-      }
-    >
-      <div className="max-w-5xl space-y-6">
-        <h1 className="text-2xl font-semibold">Inventory</h1>
-        <form className="flex gap-2">
-          <input
-            name="search"
-            defaultValue={search}
-            placeholder="Search title, item #, UPC..."
-            className="input max-w-sm"
-          />
-          <select name="status" defaultValue={status} className="input w-36">
-            <option value="active">Active</option>
-            <option value="archived">Archived</option>
-            <option value="all">All</option>
-          </select>
-          <button className="btn-secondary">Search</button>
-        </form>
-
-        <div className="card overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="text-left text-stone-500">
-              <tr>
-                <th className="pb-2">Product</th>
-                <th className="pb-2">Category</th>
-                <th className="pb-2">Variants</th>
-                <th className="pb-2">Price</th>
-              </tr>
-            </thead>
-            <tbody>
-              {products.map((p) => (
-                <tr
-                  key={p.id}
-                  className={`border-t border-stone-100 ${p.id === open ? "bg-navy-tint" : ""}`}
-                  aria-current={p.id === open || undefined}
-                >
-                  <td className="py-2">
-                    <Link
-                      href={hrefFor(p.id)}
-                      scroll={false}
-                      className="font-medium hover:underline"
-                    >
-                      {p.name}
-                    </Link>
-                    {p.status === "archived" && (
-                      <span className="ml-2 text-xs text-stone-400">
-                        archived
-                      </span>
-                    )}
-                  </td>
-                  <td>{p.category ?? "—"}</td>
-                  <td>{p.variants.length}</td>
-                  <td>{priceRange(p)}</td>
-                </tr>
-              ))}
-              {products.length === 0 && (
-                <tr>
-                  <td colSpan={4} className="py-4 text-stone-500">
-                    {search ? "No products match." : "No products yet."}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+    <WithPanel panel={panel}>
+      <div className="space-y-4">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {cards.map((c) => (
+            <section
+              key={c.label}
+              className="card flex items-center gap-3 py-4"
+            >
+              <Icon name={c.icon} className="h-6 w-6 shrink-0 text-brand" />
+              <div className="min-w-0">
+                <p className="text-xl font-semibold tabular-nums text-navy">
+                  {c.value}
+                </p>
+                <p className="text-xs text-stone-500">
+                  {c.label}
+                  {c.note && (
+                    <span className="text-stone-400"> · {c.note}</span>
+                  )}
+                </p>
+              </div>
+            </section>
+          ))}
         </div>
 
-        {canManage && (
-          <ActionForm
-            action={createProduct.bind(null, tenantId)}
-            className="card space-y-3"
-          >
-            <h2 className="font-medium">New product</h2>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <input
-                name="name"
-                placeholder="Product name"
-                required
-                className="input"
-              />
-              <input
+        <section className="card space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="mr-2 flex items-center gap-2 text-xl font-semibold">
+              <Icon name="box" className="h-5 w-5 text-brand" />
+              Inventory
+              <span className="text-sm font-normal text-stone-500">
+                ({list.total.toLocaleString("en-US")})
+              </span>
+            </h1>
+            <form
+              className="flex flex-1 flex-wrap items-center gap-2"
+              role="search"
+            >
+              <select
                 name="category"
-                placeholder="Category (optional)"
-                className="input"
+                defaultValue={category}
+                aria-label="Category"
+                className="input w-48"
+              >
+                <option value="">All Categories</option>
+                {cats.categories.map((c) => (
+                  <option key={c.name} value={c.name}>
+                    {c.name} ({c.items})
+                  </option>
+                ))}
+                {cats.uncategorized > 0 && (
+                  <option value={NO_CATEGORY}>
+                    No category ({cats.uncategorized})
+                  </option>
+                )}
+              </select>
+              <select
+                name="status"
+                defaultValue={status}
+                aria-label="Status"
+                className="input w-36"
+              >
+                <option value="active">Active</option>
+                <option value="archived">Archived</option>
+                <option value="all">All Status</option>
+              </select>
+              <input
+                name="search"
+                defaultValue={search}
+                placeholder="Search title, item #, UPC..."
+                aria-label="Search items"
+                className="input min-w-48 flex-1"
               />
+              <button className="btn-secondary">Search</button>
+              {(search || category || status !== "active") && (
+                <Link
+                  href={path}
+                  className="text-sm text-stone-500 hover:underline"
+                >
+                  Clear
+                </Link>
+              )}
+            </form>
+            <div className="flex flex-wrap items-center gap-2">
+              <a href={exportHref} className="btn-secondary" download>
+                Export
+              </a>
+              {canManage && (
+                <Link
+                  href={`${path}?new=1`}
+                  scroll={false}
+                  className="btn-secondary"
+                >
+                  + Add New Item
+                </Link>
+              )}
+              <button
+                type="button"
+                className="btn"
+                disabled
+                title="Printing tags from the web is coming soon"
+              >
+                Print Tags
+              </button>
             </div>
-            <p className="text-xs text-stone-500">
-              One row per variant (size, color…). For a simple product fill in
-              only the first row and leave its name blank.
-            </p>
-            {[0, 1, 2, 3, 4].map((i) => (
-              <div key={i} className="grid gap-2 sm:grid-cols-4">
-                <input
-                  name={`v${i}.name`}
-                  placeholder={i === 0 ? "Variant (optional)" : "Variant"}
-                  className="input"
-                />
-                <input name={`v${i}.sku`} placeholder="SKU" className="input" />
-                <input
-                  name={`v${i}.price`}
-                  placeholder="Price, e.g. 12.50"
-                  inputMode="decimal"
-                  required={i === 0}
-                  className="input"
-                />
-                <input
-                  name={`v${i}.barcodes`}
-                  placeholder="Barcodes (comma separated)"
-                  className="input"
-                />
-              </div>
-            ))}
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" name="trackInventory" value="off" /> Don’t
-              track stock (services, gift wrap…)
-            </label>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" name="quickKey" /> Button on the register
-            </label>
-            <button className="btn">Create product</button>
-          </ActionForm>
-        )}
+          </div>
+
+          <ItemsTable
+            tenantId={tenantId}
+            items={list.items}
+            currency={currency}
+            showStock={list.stock}
+            openId={sp.open ?? null}
+            openHrefs={Object.fromEntries(
+              list.items.map((i) => [i.id, hrefFor(i.id)]),
+            )}
+            empty={
+              search || category || status !== "active"
+                ? "No items match."
+                : "No items yet."
+            }
+          />
+
+          {list.total > PAGE_SIZE && (
+            <nav
+              aria-label="Pages"
+              className="flex items-center justify-between text-sm text-stone-600"
+            >
+              <span>
+                {first.toLocaleString("en-US")}–{last.toLocaleString("en-US")}{" "}
+                of {list.total.toLocaleString("en-US")}
+              </span>
+              <span className="flex gap-2">
+                {page > 1 && (
+                  <Link href={pageHref(page - 1)} className="btn-secondary">
+                    Previous
+                  </Link>
+                )}
+                {list.nextOffset != null && (
+                  <Link href={pageHref(page + 1)} className="btn-secondary">
+                    Next
+                  </Link>
+                )}
+              </span>
+            </nav>
+          )}
+        </section>
 
         {canManage && <PriceLevelNames tenantId={tenantId} />}
       </div>

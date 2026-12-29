@@ -66,7 +66,7 @@ export default async function SuppliersPage({
 
   return (
     <WithPanel panel={panel}>
-      <div className="max-w-4xl space-y-6">
+      <div className="space-y-6">
         <h1 className="text-2xl font-semibold">Suppliers</h1>
 
         {canManage && (

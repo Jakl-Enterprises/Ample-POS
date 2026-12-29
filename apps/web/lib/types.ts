@@ -190,6 +190,38 @@ export interface Product {
   variants: Variant[];
 }
 
+/** A row of the Items table (GET /catalog/items). Codes and cost are null for an item with several variants. */
+export interface ItemRow {
+  id: string;
+  name: string;
+  description: string | null;
+  category: string | null;
+  status: 'active' | 'archived';
+  version: number;
+  imageId: string | null;
+  variantCount: number;
+  sku: string | null;
+  barcode: string | null;
+  costMinor: number | null;
+  priceMinor: number | null;
+  priceMaxMinor: number | null;
+  /** Null without access to stock, or when no variant is tracked. */
+  quantity: number | null;
+}
+
+export interface ItemsSummary {
+  totalItems: number;
+  totalQuantity: number | null;
+  inventoryValueMinor: number | null;
+}
+
+export interface ProductImage {
+  id: string;
+  position: number;
+  width: number;
+  height: number;
+}
+
 export interface StockLevel {
   variantId: string;
   variantName: string;

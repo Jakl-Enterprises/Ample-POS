@@ -34,7 +34,7 @@ export default async function RegistersPage({
   const money = (n: number | null) => (n === null ? '—' : formatMoney(n, current.tenant.currency));
 
   return (
-    <div className="max-w-6xl space-y-6">
+    <div className="space-y-6">
       <h1 className="text-2xl font-semibold">End of Day</h1>
       {sells && (
         <RegisterPanel
