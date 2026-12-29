@@ -1,11 +1,12 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { PanelKeys } from "./panel-keys";
+import { ClosedRail, PanelFrame } from "./panel-frame";
 
 /**
- * The right-hand editing panel. A list page shows it beside the list when `?open=<id>` is in the address,
- * so it survives a reload and can be linked to (search opens items this way). On a phone or tablet it
- * fills the screen. Close goes back to the list with the same search and filters.
+ * The right sidebar's contents for an open item. A list page shows it when `?open=<id>` is in the address,
+ * so it survives a reload and can be linked to (search opens items this way). On a wide screen it's docked
+ * to the window's right edge and can be collapsed to a rail; on a phone or tablet it fills the screen.
+ * Close goes back to the list with the same search and filters.
  */
 export function SidePanel({
   title,
@@ -21,13 +22,11 @@ export function SidePanel({
   children: ReactNode;
 }) {
   return (
-    <aside
-      aria-label={title}
-      className="side-panel fixed inset-0 z-50 flex flex-col bg-white lg:sticky lg:inset-auto lg:top-24 lg:z-auto lg:max-h-[calc(100dvh-13rem)] lg:w-[26rem] lg:shrink-0 lg:rounded-xl lg:border lg:border-stone-200 lg:shadow-sm"
-    >
-      <PanelKeys closeHref={closeHref} />
-      <header className="flex items-start justify-between gap-3 border-b border-stone-200 px-5 py-4">
-        <div className="min-w-0">
+    <PanelFrame
+      title={title}
+      closeHref={closeHref}
+      heading={
+        <>
           <h2 className="truncate text-lg font-semibold text-navy">{title}</h2>
           {subtitle && <div className="text-sm text-stone-500">{subtitle}</div>}
           {fullHref && (
@@ -38,33 +37,15 @@ export function SidePanel({
               Open full page
             </Link>
           )}
-        </div>
-        <Link
-          href={closeHref}
-          scroll={false}
-          aria-label="Close"
-          className="-mr-2 rounded-lg p-2 text-stone-500 hover:bg-stone-100 hover:text-stone-800"
-        >
-          <svg
-            viewBox="0 0 20 20"
-            className="h-5 w-5"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            aria-hidden="true"
-          >
-            <path d="M5 5l10 10M15 5L5 15" strokeLinecap="round" />
-          </svg>
-        </Link>
-      </header>
-      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4">
-        {children}
-      </div>
-    </aside>
+        </>
+      }
+    >
+      {children}
+    </PanelFrame>
   );
 }
 
-/** The list and, when one is open, the panel beside it. */
+/** A list page and its right sidebar: the open item, or the rail when nothing is open. */
 export function WithPanel({
   panel,
   children,
@@ -73,10 +54,11 @@ export function WithPanel({
   children: ReactNode;
 }) {
   return (
-    <div className="flex items-start gap-6">
-      <div className="min-w-0 flex-1">{children}</div>
-      {panel}
-    </div>
+    <>
+      {children}
+      {/* Docked to the window's right edge by the hub shell; the page leaves room for it. */}
+      {panel ?? <ClosedRail />}
+    </>
   );
 }
 

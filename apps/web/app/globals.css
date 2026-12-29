@@ -61,17 +61,37 @@ body {
 }
 
 /* The editing panel slides in from the right; still for people who ask for less motion. */
+/* The right sidebar slides in from the window edge and back out on Close. */
 @keyframes side-panel-in {
   from {
-    transform: translateX(1.5rem);
-    opacity: 0;
+    transform: translateX(100%);
+  }
+}
+@keyframes side-panel-out {
+  to {
+    transform: translateX(100%);
   }
 }
 .side-panel {
-  animation: side-panel-in 180ms ease-out;
+  animation: side-panel-in 200ms ease-out;
+}
+.side-panel.side-panel-closing {
+  animation: side-panel-out 160ms ease-in forwards;
+}
+/* The Items table's description column steps aside for the open right sidebar unless the window is very wide. */
+@media (min-width: 1024px) and (max-width: 1799px) {
+  #hub-content:has(.side-panel) .item-desc {
+    display: none;
+  }
+}
+@media (max-width: 1023px) {
+  .side-panel {
+    animation: none;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .side-panel {
+  .side-panel,
+  .side-panel.side-panel-closing {
     animation: none;
   }
 }

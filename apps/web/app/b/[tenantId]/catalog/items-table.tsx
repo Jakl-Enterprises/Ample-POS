@@ -63,8 +63,9 @@ export function ItemsTable({
       : money(i.priceMinor);
   };
   const several = (i: ItemRow) => i.variantCount > 1;
-  // With the panel open the table is narrower; the panel shows the description, so the column waits for room.
-  const descClass = openId ? "hidden min-[1800px]:table-cell" : "";
+  // While the right sidebar is open (not folded) the table is narrower; the sidebar shows the description,
+  // so the column waits for room. See `.item-desc` in globals.css.
+  const descClass = "item-desc";
 
   return (
     <div className="space-y-2">
