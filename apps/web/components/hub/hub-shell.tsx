@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { signOut } from '@/app/session-actions';
 import type { MenuPage, TopMenu } from '@/lib/menu';
-import { GlobalSearch } from './global-search';
+import { DashboardSearch } from './dashboard-search';
 import { Sidebar } from './sidebar';
 import { SubMenu } from './sub-menu';
 import { TopBar } from './top-bar';
@@ -9,7 +9,7 @@ import { VisitTracker } from './visit-tracker';
 
 /**
  * A business's frame: the top bar with its menus, the open menu's sub-menu row, the person's own quick links
- * on the left, and the global search over the page. Sections are set apart by shading: a light grey page with
+ * on the left, and the global search over the dashboard. Sections are set apart by shading: a light grey page with
  * white bars and cards.
  */
 export function HubShell({
@@ -61,9 +61,7 @@ export function HubShell({
           readOnly={readOnly}
         />
         <div className="min-w-0 flex-1 overflow-y-auto" id="hub-content">
-          <div className="sticky top-0 z-10 border-b border-stone-200 bg-stone-50 px-4 py-3 sm:px-6">
-            <GlobalSearch tenantId={tenantId} />
-          </div>
+          <DashboardSearch tenantId={tenantId} base={base} />
           <main className="mx-auto max-w-6xl px-4 py-8 sm:px-8">{children}</main>
         </div>
       </div>

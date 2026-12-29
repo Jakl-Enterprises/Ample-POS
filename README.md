@@ -25,7 +25,7 @@ devices and an audit trail.
 | 9 | Loyalty rewards: a reward at each spending threshold, used at the register | **Done** |
 | 10 | Gift cards: sell, reload, pay with, refund | **Done** |
 | 11 | Purchase orders: suppliers, ordering, receiving into stock | **Done** |
-| 12 | New web hub layout: top menus, own quick links, global search (stage 1 of 3) | **Done** |
+| 12 | New web hub layout: top menus, own quick links, global search on the dashboard (stage 1 of 3) | **Done** |
 | 13 | Dashboard: today's cards, store picker, quick actions, recent activity (stage 2 of 3) | **Done** |
 
 Every tool has working screens, and businesses pay only for the tools they turn on.

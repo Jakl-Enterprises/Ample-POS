@@ -27,6 +27,8 @@ const ICONS: Record<string, IconName> = {
   '/registers': 'register',
   '/gift-cards': 'gift',
   '/catalog': 'box',
+  '/catalog/categories': 'tag',
+  '/catalog/departments': 'building',
   '/inventory': 'layers',
   '/inventory/counts': 'clipboard',
   '/purchasing': 'truck',
