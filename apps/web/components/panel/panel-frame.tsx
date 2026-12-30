@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   useCallback,
   useEffect,
@@ -9,6 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { PanelLoading, usePanelPending } from "./panel-pending";
 
 /** Where a list page remembers its last opened item, for the rail's "reopen" button (this tab only). */
 const lastKey = (pathname: string) => `ample:panel:${pathname}`;
@@ -40,6 +41,10 @@ export function PanelFrame({
 }) {
   const router = useRouter();
   const pathname = usePathname();
+  const openParam = useSearchParams().get("open");
+  const { pending } = usePanelPending();
+  // Another row was just clicked: show its name and a loading body until the server sends it.
+  const loading = pending !== null && pending.id !== openParam;
   const [collapsed, setCollapsed] = useState(false);
   const [closing, setClosing] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -95,9 +100,10 @@ export function PanelFrame({
     return () => window.removeEventListener("keydown", onKey);
   }, [close]);
 
+  const folded = collapsed && !loading;
   return (
     <>
-      {collapsed && (
+      {folded && (
         <Rail
           label={`Show ${title}`}
           title={title}
@@ -107,12 +113,21 @@ export function PanelFrame({
       )}
       {/* Kept mounted while folded, so a half-filled form survives Collapse. */}
       <aside
-        aria-label={title}
-        hidden={collapsed}
-        className={`${collapsed ? "" : `side-panel ${closing ? "side-panel-closing" : ""}`} fixed inset-0 z-50 flex flex-col bg-white lg:absolute lg:inset-y-0 lg:right-0 lg:left-auto lg:z-20 lg:w-[26rem] lg:border-l lg:border-stone-200 lg:shadow-[-8px_0_16px_-12px_rgb(0_0_0/0.18)]`}
+        aria-label={loading ? pending.title : title}
+        aria-busy={loading || undefined}
+        hidden={folded}
+        className={`${folded ? "" : `side-panel ${closing ? "side-panel-closing" : ""}`} fixed inset-0 z-50 flex flex-col bg-white lg:absolute lg:inset-y-0 lg:right-0 lg:left-auto lg:z-20 lg:w-[26rem] lg:border-l lg:border-stone-200 lg:shadow-[-8px_0_16px_-12px_rgb(0_0_0/0.18)]`}
       >
         <header className="flex items-start justify-between gap-2 border-b border-stone-200 px-5 py-4">
-          <div className="min-w-0">{heading}</div>
+          <div className="min-w-0">
+            {loading ? (
+              <h2 className="truncate text-lg font-semibold text-navy">
+                {pending.title}
+              </h2>
+            ) : (
+              heading
+            )}
+          </div>
           <div className="-mr-2 flex shrink-0 items-center">
             <button
               type="button"
@@ -151,7 +166,11 @@ export function PanelFrame({
           </div>
         </header>
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4">
-          {children}
+          {loading && <PanelLoading />}
+          {/* Kept mounted (hidden) while the next item loads, in case the load fails. */}
+          <div hidden={loading} className="space-y-5">
+            {children}
+          </div>
         </div>
       </aside>
     </>
@@ -165,6 +184,8 @@ export function PanelFrame({
 export function ClosedRail() {
   const router = useRouter();
   const pathname = usePathname();
+  const search = useSearchParams().toString();
+  const { pending } = usePanelPending();
   const [last, setLast] = useState<{ href: string; title: string } | null>(
     null,
   );
@@ -185,6 +206,17 @@ export function ClosedRail() {
       setLast(null);
     }
   }, [pathname]);
+  // An item was just clicked: slide the sidebar in now, with a loading body.
+  if (pending)
+    return (
+      <PanelFrame
+        title={pending.title}
+        heading={null}
+        closeHref={search ? `${pathname}?${search}` : pathname}
+      >
+        {null}
+      </PanelFrame>
+    );
   if (!last)
     return <Rail label="Open an item to see it here" title="" icon="expand" />;
   return (

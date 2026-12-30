@@ -1,7 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { usePanelPending } from "@/components/panel/panel-pending";
 import { formatMoney } from "@/lib/money";
 import type { ItemRow } from "@/lib/types";
 
@@ -27,11 +27,17 @@ export function ItemsTable({
   openHrefs: Record<string, string>;
   empty: string;
 }) {
-  const router = useRouter();
+  const { pending, openItem } = usePanelPending();
   const [selected, setSelected] = useState<string[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
   const money = (n: number) => formatMoney(n, currency);
-  const open = (id: string) => router.push(openHrefs[id]!, { scroll: false });
+  // The clicked row and the sidebar show the item at once; the server fills in its details.
+  const open = (id: string) =>
+    openItem(openHrefs[id]!, {
+      id,
+      title: items.find((i) => i.id === id)?.name ?? "",
+    });
+  const shownOpenId = pending?.id ?? openId;
 
   const onPage = items.map((i) => i.id);
   const allOnPage =
@@ -147,7 +153,7 @@ export function ItemsTable({
           </thead>
           <tbody>
             {items.map((i) => {
-              const isOpen = i.id === openId;
+              const isOpen = i.id === shownOpenId;
               const isSelected = selected.includes(i.id);
               return (
                 <tr

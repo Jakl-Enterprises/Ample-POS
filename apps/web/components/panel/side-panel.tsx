@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ClosedRail, PanelFrame } from "./panel-frame";
+import { PanelPendingProvider } from "./panel-pending";
 
 /**
  * The right sidebar's contents for an open item. A list page shows it when `?open=<id>` is in the address,
@@ -54,11 +55,11 @@ export function WithPanel({
   children: ReactNode;
 }) {
   return (
-    <>
+    <PanelPendingProvider>
       {children}
       {/* Docked to the window's right edge by the hub shell; the page leaves room for it. */}
       {panel ?? <ClosedRail />}
-    </>
+    </PanelPendingProvider>
   );
 }
 
