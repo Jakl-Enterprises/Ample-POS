@@ -49,7 +49,8 @@ export function HubShell({
       {!readOnly && <VisitTracker tenantId={tenantId} base={base} />}
       <TopBar base={base} businessName={businessName} logoSrc={logoSrc} menus={menus} person={person} clockHref={clock?.href ?? null} accountLinks={accountLinks} admin={admin} signOut={signOut} />
       <SubMenu base={base} menus={menus} />
-      <div className="flex min-h-0 flex-1">
+      {/* Positioned so a list page's right sidebar docks to the window edge, outside the scrolling content. */}
+      <div className="relative flex min-h-0 flex-1">
         <Sidebar
           tenantId={tenantId}
           base={base}
@@ -60,7 +61,7 @@ export function HubShell({
           admin={admin}
           readOnly={readOnly}
         />
-        <div className="min-w-0 flex-1 overflow-y-auto" id="hub-content">
+        <div className="min-w-0 flex-1 overflow-y-auto lg:has-[.side-rail]:mr-12 lg:has-[.side-panel]:mr-[26rem]" id="hub-content">
           <DashboardSearch tenantId={tenantId} base={base} />
           <main className="px-4 py-6 sm:px-6">{children}</main>
         </div>

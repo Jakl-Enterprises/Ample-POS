@@ -82,10 +82,15 @@ pages, the dashboard's Transactions today card, reports and receipts history.
 "Sales tax" and "Point of Sale" keep their usual names. Code, API paths and
 event names (`/sales`, `sale.completed`) are unchanged.
 
-## The editing panel
+## The editing panel (right sidebar)
 
-Products, Customers, Team, Suppliers and Purchase orders open a row in a panel on the right instead of
-leaving the list: the address gets `?open=<id>` (so a reload or a shared link
+Items, Customers, Team, Suppliers and Purchase orders open a row in the right sidebar instead of
+leaving the list. On a computer screen the sidebar is docked to the window's right edge, the full
+height under the menus, and the list makes room for it. It slides in when a row opens and out on
+Close. *Collapse* (the arrow) folds it to a thin rail with the item's name; the item stays open and
+anything typed is kept, and clicking the rail brings it back. Opening another row shows the sidebar
+again. With nothing open, the rail stays on these pages and reopens the last item opened there in
+this browser tab. Opening a row also changes the address: the address gets `?open=<id>` (so a reload or a shared link
 reopens it, and the list's search and filters stay), the row is highlighted,
 and Close or Escape goes back to the list. On a phone or tablet the panel fills
 the screen. Search results for items and customers open them this way.
