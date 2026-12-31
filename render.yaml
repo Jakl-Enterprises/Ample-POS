@@ -49,6 +49,10 @@ services:
       #   Set both: EMAIL_FROM must be an address on a domain verified in Resend, e.g. "Ample POS <no-reply@yourdomain.com>".
       #   Check it from the super admin dashboard: /platform/email.
       # CONTACT_EMAIL (shown on the pricing page for custom website quotes)
+      # R2_ACCOUNT_ID / R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY / R2_BUCKET / R2_PUBLIC_URL (all five, or none):
+      #   item photos uploaded in Ample POS go to this Cloudflare R2 bucket and load from its public custom domain
+      #   (e.g. https://images.amplepos.net). The token needs Object Read & Write on this bucket only. Without them,
+      #   photos stay in the database. Move existing photos once with `pnpm --filter @pos/api photos:to-r2 --apply`.
 
 databases:
   - name: ample-pos-db

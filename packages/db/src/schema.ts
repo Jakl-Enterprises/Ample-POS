@@ -225,6 +225,8 @@ export const productImages = pgTable('product_images', {
   height: integer('height'),
   /** A photo on an image host: browsers load it from there; the server never fetches it. */
   externalUrl: text('external_url'),
+  /** Set when the photo is kept in R2 (migration 0060): <tenant>/<product>/<id>; `externalUrl` is its public address. */
+  storageKey: text('storage_key'),
   createdBy: uuid('created_by'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });

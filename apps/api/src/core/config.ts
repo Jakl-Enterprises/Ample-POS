@@ -63,6 +63,21 @@ const schema = z
     OUTBOX_POLL_MS: z.coerce.number().int().min(100).default(2000),
     // Lets webhooks and WooCommerce store connections reach localhost and private networks (local development only).
     WEBHOOK_ALLOW_PRIVATE: z.enum(['true', 'false']).default('false'),
+    /**
+     * Cloudflare R2 for item photos uploaded in Ample POS: all four set, or none (photos then stay in the database).
+     * The token needs Object Read & Write on this one bucket only. R2_PUBLIC_URL is the bucket's public custom
+     * domain, e.g. https://images.amplepos.net.
+     */
+    R2_ACCOUNT_ID: z.string().regex(/^[0-9a-f]{32}$/, 'the 32-character Cloudflare account ID').optional(),
+    R2_ACCESS_KEY_ID: z.string().min(16).optional(),
+    R2_SECRET_ACCESS_KEY: z.string().min(32).optional(),
+    R2_BUCKET: z.string().regex(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/, 'an R2 bucket name').optional(),
+    R2_PUBLIC_URL: z
+      .string()
+      .url()
+      .refine((u) => u.startsWith('https://'), 'must be https')
+      .transform((u) => u.replace(/\/+$/, ''))
+      .optional(),
     /** How often to reconcile each store connection (missed orders, stock drift). */
     RECONCILE_INTERVAL_MS: z.coerce
       .number()
@@ -89,6 +104,14 @@ const schema = z
         code: 'custom',
         path: ['BILLING_STRIPE_SECRET_KEY'],
         message: 'BILLING_STRIPE_SECRET_KEY and BILLING_STRIPE_WEBHOOK_SECRET are required when BILLING_PROVIDER=stripe',
+      });
+    }
+    const r2 = [env.R2_ACCOUNT_ID, env.R2_ACCESS_KEY_ID, env.R2_SECRET_ACCESS_KEY, env.R2_BUCKET, env.R2_PUBLIC_URL];
+    if (r2.some(Boolean) && !r2.every(Boolean)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['R2_BUCKET'],
+        message: 'set all of R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET and R2_PUBLIC_URL, or none',
       });
     }
     if (env.AUTH_MODE === 'jwks' && (!env.AUTH_JWKS_URL || !env.AUTH_ISSUER)) {
