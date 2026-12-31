@@ -8,12 +8,11 @@ import type { Product, ProductImage, VariantDetails } from "@/lib/types";
 import {
   addVariant,
   createProduct,
-  makeMainItemImage,
-  removeItemImage,
   saveItem,
   updateVariant,
-  uploadItemImage,
 } from "../catalog-actions";
+import { ArchiveButton } from "./archive-button";
+import { ItemPhotos } from "./item-photos";
 
 const notFound = (err: unknown) => {
   if (err instanceof ApiError && (err.status === 404 || err.status === 400)) return null;
@@ -75,23 +74,35 @@ export async function ProductPanel({
     ),
   ]);
   const vendorRows = vendors.filter((v) => v.supplier);
+  const vendor = vendorRows[0]?.supplier ?? null;
+  const quantity = stock ? stock.reduce((n, l) => n + l.onHand, 0) : null;
+  const locations = new Set(stock?.map((l) => l.locationId) ?? []).size;
+  const none = <span className="text-stone-400">—</span>;
+  const archived = product.status === "archived";
 
   return (
     <SidePanel
       title={product.name}
-      subtitle={
-        [product.category, product.status === "archived" ? "Archived" : null].filter(Boolean).join(" · ") ||
-        undefined
-      }
+      subtitle={archived ? "Archived" : undefined}
       closeHref={closeHref}
       fullHref={`/b/${tenantId}/catalog/${product.id}`}
     >
-      {!editing && canManage && (
-        <Link href={editHref} scroll={false} className="btn justify-self-start">
-          Edit
-        </Link>
-      )}
-      <Gallery tenantId={tenantId} productId={product.id} images={images} canManage={canManage} />
+      <ItemPhotos tenantId={tenantId} productId={product.id} images={images} canManage={canManage} />
+
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[11px] font-medium tracking-wide text-stone-500 uppercase">Item #</p>
+          <p className="text-xl font-semibold text-brand tabular-nums">
+            {single ? (single.sku ?? none) : `${product.variants.length} variants`}
+          </p>
+        </div>
+        {!editing && canManage && (
+          <Link href={editHref} scroll={false} className="btn-secondary">
+            <PencilIcon />
+            Edit
+          </Link>
+        )}
+      </div>
 
       {editing ? (
         <>
@@ -105,78 +116,118 @@ export async function ProductPanel({
               single ? { id: single.id, version: single.version } : null,
               viewHref,
             )}
-            className="grid gap-3"
+            className="grid grid-cols-2 gap-x-3 gap-y-3"
           >
-            <Field label="Item name">
+            <Field label="Item name" wide>
               <input name="name" defaultValue={product.name} required maxLength={200} className="input mt-1" />
             </Field>
-            <Field label="Item description">
-              <textarea name="description" defaultValue={product.description ?? ""} rows={3} className="input mt-1" />
+            <Field label="Item description" wide>
+              <textarea name="description" defaultValue={product.description ?? ""} rows={2} className="input mt-1" />
             </Field>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Category">
-                <input name="category" defaultValue={product.category ?? ""} className="input mt-1" />
-              </Field>
-              <Field label="Status">
-                <select name="status" defaultValue={product.status} className="input mt-1">
-                  <option value="active">Active</option>
-                  <option value="archived">Archived</option>
-                </select>
-              </Field>
-            </div>
             {single && (
-              <div className="grid grid-cols-2 gap-3">
+              <>
                 <Field label="Item #">
                   <input name="sku" defaultValue={single.sku ?? ""} className="input mt-1" />
                 </Field>
-                <Field label="UPC / barcodes">
+                <Field label="UPC">
                   <input name="barcodes" defaultValue={single.barcodes.join(", ")} className="input mt-1" />
+                </Field>
+              </>
+            )}
+            <Box label="Vendor item #" hint="Set on the full page">{vendor?.supplierSku ?? none}</Box>
+            <Box label="Vendor name" hint="Set on the full page">{vendor?.name ?? none}</Box>
+            <Field label="Category 1">
+              <input name="category" defaultValue={product.category ?? ""} maxLength={100} className="input mt-1" />
+            </Field>
+            <Field label="Category 2">
+              <input name="category2" defaultValue={product.category2 ?? ""} maxLength={100} className="input mt-1" />
+            </Field>
+            {single ? (
+              <>
+                <Field label="Sale price">
+                  <input name="salePrice" defaultValue={moneyInput(single.salePriceMinor)} inputMode="decimal" placeholder="None" className="input mt-1" />
                 </Field>
                 <Field label="Price">
                   <input name="price" defaultValue={moneyInput(single.priceMinor)} inputMode="decimal" required className="input mt-1" />
                 </Field>
+                <SaleDates starts={single.saleStartsOn} ends={single.saleEndsOn} />
                 <Field label="Cost">
                   <input name="cost" defaultValue={moneyInput(single.costMinor)} inputMode="decimal" className="input mt-1" />
                 </Field>
-              </div>
+                <Field label="Retail">
+                  <input name="retail" defaultValue={moneyInput(single.retailMinor)} inputMode="decimal" placeholder="Compare at" className="input mt-1" />
+                </Field>
+                <ConditionField value={product.condition} />
+                <Field label="Weight (lb)">
+                  <input name="weight" defaultValue={single.weightLb ?? ""} inputMode="decimal" className="input mt-1" />
+                </Field>
+                <fieldset className="col-span-2">
+                  <legend className="text-xs text-stone-500">Dimensions (in)</legend>
+                  <div className="mt-1 grid grid-cols-3 gap-2">
+                    <input name="length" defaultValue={single.lengthIn ?? ""} inputMode="decimal" placeholder="Length" aria-label="Length (in)" className="input" />
+                    <input name="width" defaultValue={single.widthIn ?? ""} inputMode="decimal" placeholder="Width" aria-label="Width (in)" className="input" />
+                    <input name="height" defaultValue={single.heightIn ?? ""} inputMode="decimal" placeholder="Height" aria-label="Height (in)" className="input" />
+                  </div>
+                </fieldset>
+              </>
+            ) : (
+              <ConditionField value={product.condition} />
             )}
-            <label className="flex items-center gap-2 text-sm">
+            <Field label="Status">
+              <select name="status" defaultValue={product.status} className="input mt-1">
+                <option value="active">Active</option>
+                <option value="archived">Archived</option>
+              </select>
+            </Field>
+            <Box label="Quantity" hint="From counts and receiving">{quantity ?? none}</Box>
+            <label className="col-span-2 flex items-center gap-2 text-sm">
               <input type="checkbox" name="quickKey" defaultChecked={product.quickKey} /> Button on the register
             </label>
-            <div className="flex items-center gap-3">
+            <div className="col-span-2 flex items-center gap-3">
               <button className="btn">Save</button>
               <Link href={viewHref} scroll={false} className="btn-secondary">
                 Cancel
               </Link>
             </div>
           </ActionForm>
-          {!single && (
-            <VariantForms tenantId={tenantId} product={product} />
-          )}
-          {single && (
-            <AddVariant tenantId={tenantId} productId={product.id} />
-          )}
+          {!single && <VariantForms tenantId={tenantId} product={product} />}
+          {single && <AddVariant tenantId={tenantId} productId={product.id} />}
         </>
       ) : (
         <>
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-            <Detail label="Item description" wide>
-              {product.description ?? <span className="text-stone-400">None</span>}
-            </Detail>
-            <Detail label="Category">{product.category ?? <span className="text-stone-400">None</span>}</Detail>
-            <Detail label="Status">{product.status === "active" ? "Active" : "Archived"}</Detail>
-            {single && (
+          <dl className="grid grid-cols-2 gap-x-3 gap-y-3">
+            <Box label="Item name" wide>{product.name}</Box>
+            <Box label="Item description" wide>{product.description ?? none}</Box>
+            <Box label="Vendor item #">{vendor?.supplierSku ?? none}</Box>
+            <Box label="UPC">{single?.barcodes.length ? single.barcodes.join(", ") : none}</Box>
+            <Box label="Vendor name">{vendor?.name ?? none}</Box>
+            <Box label="Category 1">{product.category ?? none}</Box>
+            <Box label="Category 2">{product.category2 ?? none}</Box>
+            <Box label="Quantity">{quantity ?? none}</Box>
+            {single ? (
               <>
-                <Detail label="Item #">{single.sku ?? <span className="text-stone-400">None</span>}</Detail>
-                <Detail label="UPC">
-                  {single.barcodes.length ? single.barcodes.join(", ") : <span className="text-stone-400">None</span>}
-                </Detail>
-                <Detail label="Price">{money(single.priceMinor)}</Detail>
-                <Detail label="Cost">{single.costMinor == null ? <span className="text-stone-400">Not set</span> : money(single.costMinor)}</Detail>
+                <Box label="Sale price" note={saleNote(single)}>
+                  {single.salePriceMinor == null ? none : money(single.salePriceMinor)}
+                </Box>
+                <Box label="Price">{money(single.priceMinor)}</Box>
+                <Box label="Cost">{single.costMinor == null ? none : money(single.costMinor)}</Box>
+                <Box label="Retail">{single.retailMinor == null ? none : money(single.retailMinor)}</Box>
+                <Box label="Condition">{product.condition ?? none}</Box>
+                <Box label="Weight">{single.weightLb == null ? none : `${single.weightLb} lb`}</Box>
+                <Box label="Dimensions">{dimensions(single) ?? none}</Box>
+              </>
+            ) : (
+              <>
+                <Box label="Condition">{product.condition ?? none}</Box>
+                <Box label="Dimensions">{none}</Box>
               </>
             )}
-            <Detail label="On the register">{product.quickKey ? "Has a button" : "No button"}</Detail>
-            <Detail label="Stock">{product.variants.some((v) => v.trackInventory) ? "Tracked" : "Not tracked"}</Detail>
+            <Box label="Web Sync" inline>
+              <span className="font-medium text-stone-600">Not synced</span>
+            </Box>
+            <Box label="Status" inline>
+              <span className={`font-medium ${archived ? "text-stone-500" : "text-brand"}`}>{archived ? "Archived" : "Active"}</span>
+            </Box>
           </dl>
 
           {!single && (
@@ -191,7 +242,14 @@ export async function ProductPanel({
                       {v.barcodes[0] && <span className="block text-xs text-stone-500">{v.barcodes.join(", ")}</span>}
                     </span>
                     <span className="text-right tabular-nums">
-                      {money(v.priceMinor)}
+                      {v.onSale ? (
+                        <>
+                          <span className="font-medium text-brand">{money(v.currentPriceMinor)}</span>{" "}
+                          <span className="text-xs text-stone-500 line-through">{money(v.priceMinor)}</span>
+                        </>
+                      ) : (
+                        money(v.priceMinor)
+                      )}
                       {v.costMinor != null && <span className="block text-xs text-stone-500">cost {money(v.costMinor)}</span>}
                     </span>
                   </li>
@@ -202,120 +260,149 @@ export async function ProductPanel({
         </>
       )}
 
-      {stock && stock.length > 0 && (
+      {stock && stock.length > 0 && (locations > 1 || !single) && (
         <StockSection tenantId={tenantId} productName={product.name} levels={stock} variants={product.variants} />
       )}
 
-      <section className="space-y-2">
-        <h3 className="text-sm font-semibold text-stone-700">Vendor</h3>
-        {vendorRows.length === 0 ? (
-          <p className="text-sm text-stone-500">No vendor yet. Add one on the full page.</p>
-        ) : (
-          <ul className="space-y-1 text-sm">
-            {vendorRows.map((v) => (
-              <li key={v.variant} className="flex justify-between gap-3">
-                <span>
-                  {v.supplier!.name}
-                  {!single && <span className="text-stone-500"> · {v.variant}</span>}
-                </span>
-                <span className="text-stone-600">
-                  {v.supplier!.supplierSku ? `Vendor item # ${v.supplier!.supplierSku}` : "No vendor item #"}
-                </span>
-              </li>
-            ))}
-          </ul>
+      <div className="space-y-2 border-t border-stone-200 pt-4">
+        <div className="flex gap-2">
+          <button type="button" className="btn flex-1" disabled title="Printing tags from the web is coming soon">
+            <TagIcon />
+            Print Tags
+          </button>
+          <input
+            type="number"
+            min={1}
+            defaultValue={1}
+            disabled
+            aria-label="Tags to print"
+            className="input w-16 text-center"
+          />
+        </div>
+        <button type="button" className="btn-secondary w-full" disabled title="Coming with Sync to Web">
+          <SyncIcon />
+          Sync to Web
+        </button>
+        {canManage && (
+          <ArchiveButton tenantId={tenantId} productId={product.id} version={product.version} archived={archived} />
         )}
-      </section>
-      <p className="text-xs text-stone-500">Price levels, vendors and reorder points are on the full page.</p>
+        <p className="text-center text-xs text-stone-500">Print Tags and Sync to Web are coming soon.</p>
+      </div>
     </SidePanel>
   );
 }
 
-/** The item's photos: the first is the main one, shown in the list. */
-function Gallery({
-  tenantId,
-  productId,
-  images,
-  canManage,
-}: {
-  tenantId: string;
-  productId: string;
-  images: ProductImage[];
-  canManage: boolean;
-}) {
-  const src = (imageId: string, size?: "thumb") =>
-    `/b/${tenantId}/catalog/images/${imageId}${size ? "?size=thumb" : ""}`;
-  const [main, ...rest] = images;
+/** When a sale price runs, in words, under the Sale price box; null when it simply applies. */
+function saleNote(v: Product["variants"][number]): string | null {
+  if (v.salePriceMinor == null) return null;
+  const fmt = (d: string) =>
+    new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  const range =
+    v.saleStartsOn && v.saleEndsOn
+      ? `${fmt(v.saleStartsOn)} – ${fmt(v.saleEndsOn)}`
+      : v.saleStartsOn
+        ? `From ${fmt(v.saleStartsOn)}`
+        : v.saleEndsOn
+          ? `Until ${fmt(v.saleEndsOn)}`
+          : null;
+  if (v.onSale) return range ? `On now · ${range}` : "On now";
+  return range ? `Not on today · ${range}` : null;
+}
+
+function dimensions(v: Product["variants"][number]): string | null {
+  const parts = [v.lengthIn, v.widthIn, v.heightIn];
+  if (parts.every((p) => p == null)) return null;
+  return `${parts.map((p) => p ?? "—").join(" × ")} in`;
+}
+
+/** The sale's optional start and end days, under the Sale price field. */
+function SaleDates({ starts, ends }: { starts: string | null; ends: string | null }) {
   return (
-    <section className="space-y-2">
-      {main ? (
-        <a href={src(main.id)} target="_blank" rel="noopener" className="block">
-          <img
-            src={src(main.id)}
-            alt="Main photo"
-            width={main.width}
-            height={main.height}
-            className="max-h-56 w-full rounded-lg border border-stone-200 bg-stone-50 object-contain"
-          />
-        </a>
-      ) : (
-        <div className="flex h-20 items-center justify-center rounded-lg border border-dashed border-stone-300 bg-stone-50 text-sm text-stone-500">
-          No photo
-        </div>
-      )}
-      {rest.length > 0 && (
-        <ul className="flex flex-wrap gap-2">
-          {images.map((img, i) => (
-            <li key={img.id} className="space-y-1 text-center">
-              <img
-                src={src(img.id, "thumb")}
-                alt={i === 0 ? "Main photo" : `Photo ${i + 1}`}
-                width={64}
-                height={64}
-                className={`h-16 w-16 rounded-md border object-cover ${i === 0 ? "border-brand" : "border-stone-200"}`}
-              />
-              {canManage && (
-                <div className="flex justify-center gap-1 text-xs">
-                  {i > 0 && (
-                    <form action={makeMainItemImage.bind(null, tenantId, img.id)}>
-                      <button className="text-brand hover:underline" title="Make this the main photo">
-                        Main
-                      </button>
-                    </form>
-                  )}
-                  <form action={removeItemImage.bind(null, tenantId, img.id)}>
-                    <button className="text-red-700 hover:underline" aria-label={`Remove photo ${i + 1}`}>
-                      Remove
-                    </button>
-                  </form>
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      {main && rest.length === 0 && canManage && (
-        <form action={removeItemImage.bind(null, tenantId, main.id)}>
-          <button className="text-xs text-red-700 hover:underline">Remove photo</button>
-        </form>
-      )}
-      {canManage && images.length < 10 && (
-        <ActionForm
-          key={productId}
-          action={uploadItemImage.bind(null, tenantId, productId)} className="flex flex-wrap items-center gap-2">
-          <input
-            type="file"
-            name="image"
-            accept="image/png,image/jpeg,image/webp"
-            required
-            aria-label="Photo"
-            className="max-w-full text-sm file:mr-2 file:rounded-md file:border file:border-stone-300 file:bg-white file:px-3 file:py-1.5 file:text-sm"
-          />
-          <button className="btn-secondary">Add photo</button>
-          <p className="w-full text-xs text-stone-500">PNG, JPEG or WebP, up to 8 MB. Up to 10 photos.</p>
-        </ActionForm>
-      )}
-    </section>
+    <fieldset className="col-span-2 -mt-1">
+      <legend className="text-xs text-stone-500">Sale dates (optional; leave blank to run until removed)</legend>
+      <div className="mt-1 grid grid-cols-2 gap-3">
+        <input type="date" name="saleStartsOn" defaultValue={starts ?? ""} aria-label="Sale starts" className="input" />
+        <input type="date" name="saleEndsOn" defaultValue={ends ?? ""} aria-label="Sale ends" className="input" />
+      </div>
+    </fieldset>
+  );
+}
+
+const CONDITIONS = ["New", "Open box", "Like new", "Used", "Refurbished", "Damaged"];
+
+function ConditionField({ value }: { value: string | null }) {
+  return (
+    <Field label="Condition">
+      <input name="condition" defaultValue={value ?? ""} list="item-conditions" maxLength={50} className="input mt-1" />
+      <datalist id="item-conditions">
+        {CONDITIONS.map((c) => (
+          <option key={c} value={c} />
+        ))}
+      </datalist>
+    </Field>
+  );
+}
+
+/** A read-only value in the sidebar's grid: its label above a light box. */
+function Box({
+  label,
+  wide,
+  inline,
+  hint,
+  note,
+  children,
+}: {
+  label: string;
+  wide?: boolean;
+  /** Label and value side by side in the box (Web Sync, Status). */
+  inline?: boolean;
+  /** Why it can't be edited here (edit mode). */
+  hint?: string;
+  /** A line under the box. */
+  note?: string | null;
+  children: ReactNode;
+}) {
+  const box = "rounded-lg border border-stone-200 bg-stone-50/60 px-3 py-2 text-sm text-stone-800";
+  if (inline)
+    return (
+      <div className={`${box} flex items-center justify-between gap-2 self-end ${wide ? "col-span-2" : ""}`}>
+        <dt className="text-[11px] font-medium tracking-wide text-stone-500 uppercase">{label}</dt>
+        <dd>{children}</dd>
+      </div>
+    );
+  return (
+    <div className={wide ? "col-span-2" : undefined}>
+      <dt className="text-xs text-stone-500">{label}</dt>
+      <dd className={`mt-1 min-h-[2.375rem] whitespace-pre-line ${box}`} title={hint}>
+        {children}
+      </dd>
+      {note && <p className="mt-1 text-xs text-stone-500">{note}</p>}
+    </div>
+  );
+}
+
+function PencilIcon() {
+  return (
+    <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+      <path d="M13.5 3.5l3 3L7 16H4v-3l9.5-9.5z" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function TagIcon() {
+  return (
+    <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+      <path d="M3 3h7l7 7-7 7-7-7V3z" strokeLinejoin="round" />
+      <circle cx="7" cy="7" r="1.2" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+function SyncIcon() {
+  return (
+    <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+      <path d="M16 8a6 6 0 00-11-2M4 12a6 6 0 0011 2M5 3v3h3M15 17v-3h-3" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }
 
@@ -347,6 +434,24 @@ function VariantForms({ tenantId, product }: { tenantId: string; product: Produc
               <input name="barcodes" defaultValue={v.barcodes.join(", ")} className="input mt-1" />
             </Field>
           </div>
+          <Field label="Sale price">
+            <input name="salePrice" defaultValue={moneyInput(v.salePriceMinor)} inputMode="decimal" placeholder="None" className="input mt-1" />
+          </Field>
+          <Field label="Retail">
+            <input name="retail" defaultValue={moneyInput(v.retailMinor)} inputMode="decimal" placeholder="Compare at" className="input mt-1" />
+          </Field>
+          <SaleDates starts={v.saleStartsOn} ends={v.saleEndsOn} />
+          <Field label="Weight (lb)">
+            <input name="weight" defaultValue={v.weightLb ?? ""} inputMode="decimal" className="input mt-1" />
+          </Field>
+          <fieldset>
+            <legend className="text-xs text-stone-500">L × W × H (in)</legend>
+            <div className="mt-1 grid grid-cols-3 gap-1">
+              <input name="length" defaultValue={v.lengthIn ?? ""} inputMode="decimal" aria-label={`${v.name} length (in)`} className="input px-2" />
+              <input name="width" defaultValue={v.widthIn ?? ""} inputMode="decimal" aria-label={`${v.name} width (in)`} className="input px-2" />
+              <input name="height" defaultValue={v.heightIn ?? ""} inputMode="decimal" aria-label={`${v.name} height (in)`} className="input px-2" />
+            </div>
+          </fieldset>
           <select name="status" defaultValue={v.status} aria-label={`${v.name} status`} className="input">
             <option value="active">Active</option>
             <option value="archived">Archived</option>
@@ -427,18 +532,9 @@ export function NewItemPanel({ tenantId, closeHref }: { tenantId: string; closeH
   );
 }
 
-function Detail({ label, wide, children }: { label: string; wide?: boolean; children: ReactNode }) {
+function Field({ label, wide, children }: { label: string; wide?: boolean; children: ReactNode }) {
   return (
-    <div className={wide ? "col-span-2" : undefined}>
-      <dt className="text-xs text-stone-500">{label}</dt>
-      <dd className="mt-0.5 whitespace-pre-line text-stone-800">{children}</dd>
-    </div>
-  );
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <label className="block text-xs text-stone-500">
+    <label className={`block text-xs text-stone-500 ${wide ? "col-span-2" : ""}`}>
       {label}
       {children}
     </label>

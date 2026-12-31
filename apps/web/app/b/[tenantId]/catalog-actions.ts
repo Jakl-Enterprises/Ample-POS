@@ -30,6 +30,40 @@ function money(form: FormData, key: string, label: string, required: boolean): n
 
 class FormError extends Error {}
 
+/** Pounds or inches: a plain number, up to three decimals. Blank clears it. */
+function measure(form: FormData, key: string, label: string): number | null {
+  const raw = str(form, key);
+  if (raw === undefined) return null;
+  if (!/^\d{1,7}(\.\d{1,3})?$/.test(raw)) throw new FormError(`${label} must be a number like 1.25`);
+  return Number(raw);
+}
+
+/** A date field (YYYY-MM-DD from the browser's date picker). Blank clears it. */
+function day(form: FormData, key: string, label: string): string | null {
+  const raw = str(form, key);
+  if (raw === undefined) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) throw new FormError(`${label} must be a date`);
+  return raw;
+}
+
+/** Sale price and dates, retail price, weight and dimensions, from a variant's fields (optionally prefixed). */
+function variantExtras(form: FormData, prefix = '') {
+  const salePriceMinor = money(form, `${prefix}salePrice`, 'Sale price', false);
+  const saleStartsOn = day(form, `${prefix}saleStartsOn`, 'Sale start');
+  const saleEndsOn = day(form, `${prefix}saleEndsOn`, 'Sale end');
+  if (saleStartsOn && saleEndsOn && saleEndsOn < saleStartsOn) throw new FormError('The sale can’t end before it starts');
+  return {
+    salePriceMinor,
+    saleStartsOn,
+    saleEndsOn,
+    retailMinor: money(form, `${prefix}retail`, 'Retail', false),
+    weightLb: measure(form, `${prefix}weight`, 'Weight'),
+    lengthIn: measure(form, `${prefix}length`, 'Length'),
+    widthIn: measure(form, `${prefix}width`, 'Width'),
+    heightIn: measure(form, `${prefix}height`, 'Height'),
+  };
+}
+
 async function guard(fn: () => Promise<ActionState | void>): Promise<ActionState> {
   try {
     return await attempt(fn);
@@ -96,6 +130,7 @@ export async function saveItem(
           priceMinor: money(form, 'price', 'Price', true),
           costMinor: money(form, 'cost', 'Cost', false),
           barcodes: barcodes(str(form, 'barcodes')),
+          ...variantExtras(form),
         }
       : null;
     await api(`/catalog/products/${productId}`, {
@@ -105,6 +140,8 @@ export async function saveItem(
         version: productVersion,
         name: str(form, 'name'),
         category: str(form, 'category') ?? null,
+        category2: str(form, 'category2') ?? null,
+        condition: str(form, 'condition') ?? null,
         description: str(form, 'description') ?? null,
         status: str(form, 'status'),
         quickKey: form.get('quickKey') === 'on',
@@ -129,6 +166,33 @@ export async function uploadItemImage(tenantId: string, productId: string, _: Ac
     await api(`/catalog/products/${productId}/images`, { tenantId, method: 'POST', body: { data } });
     revalidatePath(`/b/${tenantId}/catalog`, 'layout');
     return { ok: 'Photo added' };
+  });
+}
+
+/** Swaps one photo for a new one in the same place. */
+export async function replaceItemImage(tenantId: string, imageId: string, _: ActionState, form: FormData): Promise<ActionState> {
+  const file = form.get('image');
+  if (!(file instanceof File) || file.size === 0) return { error: 'Choose a photo' };
+  if (file.size > IMAGE_MAX_BYTES) return { error: 'The photo must be 8 MB or smaller' };
+  const data = Buffer.from(await file.arrayBuffer()).toString('base64');
+  return guard(async () => {
+    await api(`/catalog/images/${imageId}/replace`, { tenantId, method: 'POST', body: { data } });
+    revalidatePath(`/b/${tenantId}/catalog`, 'layout');
+    return { ok: 'Photo replaced' };
+  });
+}
+
+/** Archives an item (hidden from the list and the register; its history stays) or brings it back. */
+export async function setItemStatus(
+  tenantId: string,
+  productId: string,
+  version: number,
+  status: 'active' | 'archived',
+): Promise<ActionState> {
+  return guard(async () => {
+    await api(`/catalog/products/${productId}`, { tenantId, method: 'PATCH', body: { version, status } });
+    revalidatePath(`/b/${tenantId}/catalog`, 'layout');
+    return { ok: status === 'archived' ? 'Item archived' : 'Item restored' };
   });
 }
 
@@ -173,6 +237,7 @@ export async function updateVariant(tenantId: string, variantId: string, version
         costMinor: money(form, 'cost', 'Cost', false),
         status: str(form, 'status'),
         barcodes: barcodes(str(form, 'barcodes')),
+        ...variantExtras(form),
       },
     });
     revalidatePath(`/b/${tenantId}/catalog`, 'layout');
