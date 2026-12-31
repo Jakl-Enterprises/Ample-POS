@@ -290,6 +290,32 @@ describe("Items page", () => {
     await owner.get(`/catalog/images/${second}`).expect(404);
   });
 
+  it("replaces a photo in its own place, for managers only", async () => {
+    const { owner, tea } = await shop();
+    const png = async (background: string) =>
+      (await sharp({ create: { width: 20, height: 20, channels: 3, background } }).png().toBuffer()).toString("base64");
+    for (const c of ["#111", "#222", "#333"])
+      await owner.post(`/catalog/products/${tea.id}/images`, { data: await png(c) }).expect(201);
+    const before = (await owner.get(`/catalog/products/${tea.id}/images`).expect(200)).body.images;
+    const after = (
+      await owner.post(`/catalog/images/${before[1].id}/replace`, { data: await png("#c33") }).expect(200)
+    ).body.images;
+    expect(after.map((i: { position: number }) => i.position)).toEqual([0, 1, 2]);
+    expect(after[0].id).toBe(before[0].id);
+    expect(after[2].id).toBe(before[2].id);
+    expect(after[1].id).not.toBe(before[1].id);
+    await owner.get(`/catalog/images/${before[1].id}`).expect(404);
+    // A bad file leaves the old photo where it was.
+    await owner
+      .post(`/catalog/images/${after[0].id}/replace`, { data: Buffer.from("<svg/>").toString("base64") })
+      .expect(400);
+    expect((await owner.get(`/catalog/products/${tea.id}/images`).expect(200)).body.images).toEqual(after);
+    const staff = await owner.invite(await Client.signIn(app), "staff");
+    await staff.post(`/catalog/images/${after[0].id}/replace`, { data: await png("#000") }).expect(403);
+    const other = await shop();
+    await other.owner.post(`/catalog/images/${after[0].id}/replace`, { data: await png("#000") }).expect(404);
+  });
+
   it("caps photos per item", async () => {
     const { owner, tea } = await shop();
     const png = (

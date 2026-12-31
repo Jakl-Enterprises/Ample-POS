@@ -170,8 +170,22 @@ export interface Variant {
   productId: string;
   name: string;
   sku: string | null;
+  /** The regular price. */
   priceMinor: number;
   costMinor: number | null;
+  /** Charged instead of the price from `saleStartsOn` to `saleEndsOn` (store days, inclusive; either open-ended). */
+  salePriceMinor: number | null;
+  saleStartsOn: string | null;
+  saleEndsOn: string | null;
+  /** What the register charges today, and whether that's the sale price. */
+  currentPriceMinor: number;
+  onSale: boolean;
+  /** The retail ("compare at") price; never charged. */
+  retailMinor: number | null;
+  weightLb: number | null;
+  lengthIn: number | null;
+  widthIn: number | null;
+  heightIn: number | null;
   trackInventory: boolean;
   status: 'active' | 'archived';
   version: number;
@@ -183,6 +197,9 @@ export interface Product {
   name: string;
   description: string | null;
   category: string | null;
+  category2: string | null;
+  /** New, Open box, Used… */
+  condition: string | null;
   status: 'active' | 'archived';
   /** Shown on the register's Favourites tab. */
   quickKey: boolean;

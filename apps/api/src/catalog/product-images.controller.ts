@@ -116,23 +116,7 @@ export class ProductImagesController {
     @Body(new ZodPipe(uploadBody)) body: z.infer<typeof uploadBody>,
   ) {
     await this.requireProduct(productId);
-    const text = body.data.replace(/^data:[^,]*,/, "").replace(/\s+/g, "");
-    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(text))
-      throw new BadRequestException(
-        "The photo didn’t upload properly. Try again.",
-      );
-    const bytes = Buffer.from(text, "base64");
-    if (bytes.length > IMAGE_UPLOAD_MAX_BYTES)
-      throw new BadRequestException("The photo must be 8 MB or smaller");
-    if (!sniffLogoType(bytes))
-      throw new BadRequestException(
-        "The photo must be a PNG, JPEG or WebP image",
-      );
-    const encoded = await encodeProductImage(bytes).catch(() => {
-      throw new BadRequestException(
-        "That image couldn’t be read. Try saving it again as a PNG or JPEG.",
-      );
-    });
+    const encoded = await decodeUpload(body.data);
     const i = schema.productImages;
     // Lock the item so two uploads at once can't both take the last place or the same position.
     await this.db.tx.execute(
@@ -165,6 +149,40 @@ export class ProductImagesController {
       { imageId: saved!.id, bytes: encoded.bytes.length },
     );
     return { images: await this.imagesOf(productId) };
+  }
+
+  /** Swaps a photo for a new one in the same place (the main photo stays the main one). */
+  @RequirePermission("catalog.manage")
+  @Post("images/:imageId/replace")
+  @HttpCode(200)
+  async replace(
+    @Param("imageId", ParseUUIDPipe) imageId: string,
+    @Body(new ZodPipe(uploadBody)) body: z.infer<typeof uploadBody>,
+  ) {
+    const old = await this.findImage(imageId);
+    const encoded = await decodeUpload(body.data);
+    const i = schema.productImages;
+    await this.db.tx.execute(
+      sql`select 1 from products where id = ${old.productId} for update`,
+    );
+    // Inside one transaction: the new photo takes the old one's position as it goes.
+    await this.db.tx.delete(i).where(eq(i.id, imageId));
+    const [saved] = await this.db.tx
+      .insert(i)
+      .values({
+        tenantId: currentTenant().tenantId,
+        productId: old.productId,
+        position: old.position,
+        ...encoded,
+        createdBy: currentUserId(),
+      })
+      .returning({ id: i.id });
+    await this.events.record(
+      "product.image_replaced",
+      { type: "product", id: old.productId },
+      { imageId: saved!.id, replaced: imageId, bytes: encoded.bytes.length },
+    );
+    return { images: await this.imagesOf(old.productId) };
   }
 
   /** Makes this photo the item's main one; the others keep their order after it. */
@@ -248,4 +266,21 @@ export class ProductImagesController {
       .where(eq(schema.products.id, productId));
     if (!row) throw new NotFoundException("Product not found");
   }
+}
+
+/** Checks an uploaded photo by its own bytes (PNG, JPEG or WebP, 8 MB at most) and re-encodes it. */
+async function decodeUpload(data: string) {
+  const text = data.replace(/^data:[^,]*,/, "").replace(/\s+/g, "");
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(text))
+    throw new BadRequestException("The photo didn’t upload properly. Try again.");
+  const bytes = Buffer.from(text, "base64");
+  if (bytes.length > IMAGE_UPLOAD_MAX_BYTES)
+    throw new BadRequestException("The photo must be 8 MB or smaller");
+  if (!sniffLogoType(bytes))
+    throw new BadRequestException("The photo must be a PNG, JPEG or WebP image");
+  return encodeProductImage(bytes).catch(() => {
+    throw new BadRequestException(
+      "That image couldn’t be read. Try saving it again as a PNG or JPEG.",
+    );
+  });
 }
