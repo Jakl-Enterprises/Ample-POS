@@ -1044,6 +1044,16 @@ a business's data in from another system, starting with **QuickBooks POS**.
   keeping the cashier's discounts; once money is taken, prices stay. The web
   register previews it (`GET /customers/:id/pricing?variantIds=`), and receipts
   say "Wholesale prices · 10% customer discount".
+- **Item photos and Cloudflare R2:** photos uploaded in Ample POS are re-encoded
+  as WebP (a large copy and a 160px list copy). With the five `R2_*` settings
+  they're saved to an R2 bucket as `<tenant>/<product>/<photo>.webp` and
+  `-thumb.webp`, and browsers load them from the bucket's public domain
+  (`product_images.storage_key`, `external_url`); without them they stay in the
+  database. Replacing or removing a photo deletes its R2 copies. A connected
+  app can also send photo links (`imageUrls`): kept as the address, shown from
+  their host, never fetched by the server. `node dist/photos-to-r2.js --apply`
+  (in apps/api, with `ADMIN_DATABASE_URL` and the R2 settings) copies photos
+  still in the database to R2 and keeps the database copies as a backup.
 - **Sale prices:** a variant's sale price (`sale_price_minor`) is charged
   instead of its regular price while it's in effect: from `sale_starts_on` to
   `sale_ends_on`, both inclusive and either open-ended, counted in the store's

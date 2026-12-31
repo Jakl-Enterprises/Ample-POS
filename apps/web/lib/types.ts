@@ -240,8 +240,12 @@ export interface ProductImage {
   /** Null for a linked photo (its size isn't known). */
   width: number | null;
   height: number | null;
-  /** A linked photo's address on its image host (shown straight from there); null for one uploaded here. */
+  /** Where browsers load the photo from: a linked photo's host, or R2 for one kept there; null when it's served by Ample. */
   url: string | null;
+  /** The small copy's address (R2), or the same as url. */
+  thumbUrl: string | null;
+  /** Uploaded in Ample, rather than a link a connected app sent. */
+  uploaded: boolean;
 }
 
 export interface StockLevel {

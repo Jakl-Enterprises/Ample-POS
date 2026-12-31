@@ -288,7 +288,8 @@ export class IntegrationsController {
       const i = schema.productImages;
       const links = [...new Set(row.imageUrls)];
       await sp.execute(sql`select 1 from products where id = ${productId} for update`);
-      await sp.delete(i).where(and(eq(i.productId, productId), sql`${i.externalUrl} is not null`));
+      // Only the links sent before: photos uploaded in Ample (in the database or R2) stay.
+      await sp.delete(i).where(and(eq(i.productId, productId), sql`${i.externalUrl} is not null and ${i.storageKey} is null`));
       const uploaded = await sp
         .select({ id: i.id })
         .from(i)

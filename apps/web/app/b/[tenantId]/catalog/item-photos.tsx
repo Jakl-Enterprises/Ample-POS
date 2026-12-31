@@ -38,9 +38,9 @@ export function ItemPhotos({
   const replaceInput = useRef<HTMLInputElement>(null);
   const replacing = useRef<string | null>(null);
 
-  // A linked photo comes straight from its image host; one uploaded here through our own route.
+  // Linked photos and ones kept in R2 load straight from their host; ones kept in the database through our own route.
   const src = (img: ProductImage, thumb?: boolean) =>
-    img.url ?? `/b/${tenantId}/catalog/images/${img.id}${thumb ? "?size=thumb" : ""}`;
+    (thumb ? img.thumbUrl : img.url) ?? `/b/${tenantId}/catalog/images/${img.id}${thumb ? "?size=thumb" : ""}`;
   const main = images[0];
   const free = SPACES - images.length;
 
@@ -164,7 +164,7 @@ export function ItemPhotos({
                   {i === 0 && (
                     <span className="absolute top-1 left-1 rounded bg-brand px-1 text-[10px] font-medium text-white">Main</span>
                   )}
-                  {img.url && (
+                  {!img.uploaded && (
                     <span
                       className="absolute bottom-1 left-1 rounded bg-white/90 px-1 text-[10px] font-medium text-stone-700"
                       title="A linked photo, shown from its image host. A connected app's next sync can change it."

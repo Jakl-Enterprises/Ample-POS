@@ -5,6 +5,7 @@ import {
   Delete,
   Get,
   HttpCode,
+  Inject,
   NotFoundException,
   Param,
   ParseUUIDPipe,
@@ -16,10 +17,12 @@ import {
 import { schema } from "@pos/db";
 import { and, asc, eq, gt, sql } from "drizzle-orm";
 import type { Response } from "express";
+import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { z } from "zod";
 import { Db } from "../core/database";
 import { RequireModule, RequirePermission } from "../core/decorators";
+import { PHOTO_STORE, photoObjects, type PhotoStore } from "./photo-store";
 import { Events } from "../core/events";
 import { currentTenant, currentUserId } from "../core/request-context";
 import { ZodPipe } from "../core/zod";
@@ -73,7 +76,36 @@ export class ProductImagesController {
   constructor(
     private readonly db: Db,
     private readonly events: Events,
+    @Inject(PHOTO_STORE) private readonly store: PhotoStore,
   ) {}
+
+  /**
+   * The row values for a new photo: in R2 when it's configured (both copies uploaded first), otherwise in the
+   * database. R2 objects are named <tenant>/<product>/<photo id> and never reused.
+   */
+  private async keep(productId: string, encoded: Awaited<ReturnType<typeof encodeProductImage>>) {
+    if (!this.store.enabled) return { ...encoded };
+    const id = randomUUID();
+    const storageKey = `${currentTenant().tenantId}/${productId}/${id}`;
+    const objects = photoObjects(storageKey);
+    await this.store.put(objects.full, encoded.bytes, "image/webp");
+    await this.store.put(objects.thumb, encoded.thumb, "image/webp");
+    return {
+      id,
+      width: encoded.width,
+      height: encoded.height,
+      storageKey,
+      externalUrl: this.store.publicUrl(objects.full),
+    };
+  }
+
+  /** Removes a stored photo's R2 copies once its row is gone (nothing to do for others). */
+  private async forget(storageKey: string | null) {
+    if (!storageKey || !this.store.enabled) return;
+    const objects = photoObjects(storageKey);
+    await this.store.remove(objects.full);
+    await this.store.remove(objects.thumb);
+  }
 
   @RequirePermission("catalog.read")
   @Get("products/:id/images")
@@ -140,7 +172,7 @@ export class ProductImagesController {
         tenantId: currentTenant().tenantId,
         productId,
         position: next,
-        ...encoded,
+        ...(await this.keep(productId, encoded)),
         createdBy: currentUserId(),
       })
       .returning({ id: i.id });
@@ -167,6 +199,7 @@ export class ProductImagesController {
       sql`select 1 from products where id = ${old.productId} for update`,
     );
     // Inside one transaction: the new photo takes the old one's position as it goes.
+    const kept = await this.keep(old.productId, encoded);
     await this.db.tx.delete(i).where(eq(i.id, imageId));
     const [saved] = await this.db.tx
       .insert(i)
@@ -174,7 +207,7 @@ export class ProductImagesController {
         tenantId: currentTenant().tenantId,
         productId: old.productId,
         position: old.position,
-        ...encoded,
+        ...kept,
         createdBy: currentUserId(),
       })
       .returning({ id: i.id });
@@ -183,6 +216,7 @@ export class ProductImagesController {
       { type: "product", id: old.productId },
       { imageId: saved!.id, replaced: imageId, bytes: encoded.bytes.length },
     );
+    await this.forget(old.storageKey);
     return { images: await this.imagesOf(old.productId) };
   }
 
@@ -233,6 +267,7 @@ export class ProductImagesController {
       { type: "product", id: image.productId },
       { imageId },
     );
+    await this.forget(image.storageKey);
     return { images: await this.imagesOf(image.productId) };
   }
 
@@ -244,18 +279,28 @@ export class ProductImagesController {
         position: i.position,
         width: i.width,
         height: i.height,
-        /** Set for a linked photo, which browsers load straight from its host. */
+        /** Set for a photo that browsers load straight from its host: a link, or one kept in R2. */
         url: i.externalUrl,
+        storageKey: i.storageKey,
       })
       .from(i)
       .where(eq(i.productId, productId))
-      .orderBy(asc(i.position), asc(i.createdAt));
+      .orderBy(asc(i.position), asc(i.createdAt))
+      .then((rows) =>
+        rows.map(({ storageKey, ...r }) => ({
+          ...r,
+          /** The list's small copy, for a photo kept in R2; otherwise the same as url (or null). */
+          thumbUrl: storageKey && this.store.enabled ? this.store.publicUrl(photoObjects(storageKey).thumb) : r.url,
+          /** Uploaded in Ample (kept here or in R2), as opposed to a link a connected app sent. */
+          uploaded: storageKey !== null || r.url === null,
+        })),
+      );
   }
 
   private async findImage(imageId: string) {
     const i = schema.productImages;
     const [row] = await this.db.tx
-      .select({ productId: i.productId, position: i.position })
+      .select({ productId: i.productId, position: i.position, storageKey: i.storageKey })
       .from(i)
       .where(eq(i.id, imageId));
     if (!row) throw new NotFoundException("Image not found");

@@ -3,6 +3,7 @@ import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { CatalogController } from './catalog/catalog.controller';
 import { ItemsController } from './catalog/items.controller';
 import { ProductImagesController } from './catalog/product-images.controller';
+import { PHOTO_STORE, R2PhotoStore } from './catalog/photo-store';
 import { CustomersController } from './customers/customers.controller';
 import { ItemDetailsController } from './catalog/item-details.controller';
 import { ItemDetails } from './catalog/item-details.service';
@@ -165,6 +166,7 @@ export class AppModule {
         { provide: APP_CONFIG, useValue: config },
         { provide: DB_HANDLE, useFactory: () => dbHandleFactory(config.DATABASE_URL) },
         Db,
+        { provide: PHOTO_STORE, useClass: R2PhotoStore },
         AuthService,
         RateLimiter,
         Mailer,

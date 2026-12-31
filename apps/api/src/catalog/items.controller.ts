@@ -1,4 +1,4 @@
-import { Controller, Get, Header, Query, Res } from "@nestjs/common";
+import { Controller, Get, Header, Inject, Query, Res } from "@nestjs/common";
 import { schema } from "@pos/db";
 import { hasPermission } from "@pos/modules";
 import { and, eq, sql, type SQL } from "drizzle-orm";
@@ -9,6 +9,7 @@ import { RequireModule, RequirePermission } from "../core/decorators";
 import { currentTenant } from "../core/request-context";
 import { ZodPipe } from "../core/zod";
 import { toCsv } from "../imports/csv";
+import { PHOTO_STORE, photoObjects, type PhotoStore } from "./photo-store";
 
 /** "No category" in the category filter; a real category can't be this (they are trimmed text). */
 export const NO_CATEGORY = "__none__";
@@ -42,7 +43,10 @@ const EXPORT_LIMIT = 100_000;
 @RequireModule("catalog")
 @RequirePermission("catalog.read")
 export class ItemsController {
-  constructor(private readonly db: Db) {}
+  constructor(
+    private readonly db: Db,
+    @Inject(PHOTO_STORE) private readonly store: PhotoStore,
+  ) {}
 
   @Get()
   async list(@Query(new ZodPipe(listQuery)) q: z.infer<typeof listQuery>) {
@@ -64,6 +68,9 @@ export class ItemsController {
         imageUrl: sql<
           string | null
         >`(select i.external_url from product_images i where i.product_id = ${PRODUCT_ID} order by i.position, i.created_at limit 1)`,
+        imageKey: sql<
+          string | null
+        >`(select i.storage_key from product_images i where i.product_id = ${PRODUCT_ID} order by i.position, i.created_at limit 1)`,
         variantCount:
           sql<number>`(select count(*) from product_variants v where v.product_id = ${PRODUCT_ID} and v.status = 'active')`.mapWith(
             Number,
@@ -111,7 +118,11 @@ export class ItemsController {
       .from(p)
       .where(where)) as [{ total: number }];
     return {
-      items: rows,
+      // A main photo kept in R2 shows its small copy; a linked one its link.
+      items: rows.map(({ imageKey, ...r }) => ({
+        ...r,
+        imageUrl: imageKey && this.store.enabled ? this.store.publicUrl(photoObjects(imageKey).thumb) : r.imageUrl,
+      })),
       total,
       stock,
       nextOffset:
