@@ -41,7 +41,7 @@ const connectBody = z.object({
 const oauthStartBody = z.object({ shopDomain: connectBody.shape.shopDomain });
 const oauthCompleteBody = z.object({
   /** The query parameters Shopify redirected back with. */
-  params: z.record(z.string().max(2000)),
+  params: z.record(z.string(), z.string().max(2000)),
   /** The nonce the web app kept in a cookie when the flow started. */
   nonce: z.string().regex(/^[0-9a-f]{32}$/),
 });

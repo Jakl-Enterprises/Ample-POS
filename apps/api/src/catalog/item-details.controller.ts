@@ -16,7 +16,7 @@ const levelNamesBody = z.object({
     .max(4),
 });
 const pricesBody = z.object({
-  prices: z.record(z.enum(['2', '3', '4', '5']), money.nullable()),
+  prices: z.partialRecord(z.enum(['2', '3', '4', '5']), money.nullable()),
 });
 const suppliersBody = z.object({
   suppliers: z
