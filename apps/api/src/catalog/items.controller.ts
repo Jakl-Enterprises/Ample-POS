@@ -60,6 +60,10 @@ export class ItemsController {
         imageId: sql<
           string | null
         >`(select i.id from product_images i where i.product_id = ${PRODUCT_ID} order by i.position, i.created_at limit 1)`,
+        /** The main photo's link when it's a linked photo (shown straight from its host). */
+        imageUrl: sql<
+          string | null
+        >`(select i.external_url from product_images i where i.product_id = ${PRODUCT_ID} order by i.position, i.created_at limit 1)`,
         variantCount:
           sql<number>`(select count(*) from product_variants v where v.product_id = ${PRODUCT_ID} and v.status = 'active')`.mapWith(
             Number,

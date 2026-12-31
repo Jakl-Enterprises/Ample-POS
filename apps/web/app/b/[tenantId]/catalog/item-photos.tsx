@@ -38,8 +38,9 @@ export function ItemPhotos({
   const replaceInput = useRef<HTMLInputElement>(null);
   const replacing = useRef<string | null>(null);
 
-  const src = (id: string, thumb?: boolean) =>
-    `/b/${tenantId}/catalog/images/${id}${thumb ? "?size=thumb" : ""}`;
+  // A linked photo comes straight from its image host; one uploaded here through our own route.
+  const src = (img: ProductImage, thumb?: boolean) =>
+    img.url ?? `/b/${tenantId}/catalog/images/${img.id}${thumb ? "?size=thumb" : ""}`;
   const main = images[0];
   const free = SPACES - images.length;
 
@@ -84,12 +85,13 @@ export function ItemPhotos({
 
   if (!canManage)
     return main ? (
-      <a href={src(main.id)} target="_blank" rel="noopener" className="block">
+      <a href={src(main)} target="_blank" rel="noopener noreferrer" className="block">
         <img
-          src={src(main.id)}
+          src={src(main)}
           alt="Main photo"
-          width={main.width}
-          height={main.height}
+          width={main.width ?? undefined}
+          height={main.height ?? undefined}
+          referrerPolicy="no-referrer"
           className="h-56 w-full rounded-lg border border-stone-200 bg-stone-50 object-contain"
         />
       </a>
@@ -110,10 +112,11 @@ export function ItemPhotos({
         {main ? (
           <>
             <img
-              src={src(main.id)}
+              src={src(main)}
               alt="Main photo"
-              width={main.width}
-              height={main.height}
+              width={main.width ?? undefined}
+              height={main.height ?? undefined}
+              referrerPolicy="no-referrer"
               className="h-56 w-full object-contain"
             />
             <span className="absolute inset-x-0 bottom-0 bg-navy/80 py-2 text-sm font-medium text-white opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">
@@ -151,7 +154,8 @@ export function ItemPhotos({
               return (
                 <li key={img.id} className="group relative">
                   <img
-                    src={src(img.id, true)}
+                    src={src(img, true)}
+                    referrerPolicy="no-referrer"
                     alt={i === 0 ? "Main photo" : `Photo ${i + 1}`}
                     width={80}
                     height={80}
@@ -159,6 +163,14 @@ export function ItemPhotos({
                   />
                   {i === 0 && (
                     <span className="absolute top-1 left-1 rounded bg-brand px-1 text-[10px] font-medium text-white">Main</span>
+                  )}
+                  {img.url && (
+                    <span
+                      className="absolute bottom-1 left-1 rounded bg-white/90 px-1 text-[10px] font-medium text-stone-700"
+                      title="A linked photo, shown from its image host. A connected app's next sync can change it."
+                    >
+                      Linked
+                    </span>
                   )}
                   {/* Shown on hover, or when one of its buttons has the keyboard focus. */}
                   <div className="absolute inset-0 flex flex-col items-stretch justify-center gap-0.5 rounded-md bg-navy/80 p-1 opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100">

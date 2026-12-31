@@ -24,7 +24,11 @@ const READ: [string, string, string][] = [
 ];
 
 const WRITE: [string, string, string][] = [
-  ['POST /integrations/products/upsert', 'Create or update up to 500 products by SKU', 'catalog.manage'],
+  [
+    'POST /integrations/products/upsert',
+    'Create or update up to 500 items by Item # (SKU), with every field: categories, condition, sale and retail prices, weight, dimensions, vendor, stock (onHand) and photo links',
+    'catalog.manage',
+  ],
   ['POST /integrations/inventory/levels', 'Set on-hand counts at a location (up to 1,000 rows)', 'inventory.adjust'],
   ['POST /inventory/receipts', 'Add stock that arrived', 'inventory.adjust'],
   ['POST /inventory/adjustments', 'Add or remove stock with a reason', 'inventory.adjust'],
@@ -93,6 +97,40 @@ export default async function ApiGuidePage() {
 → { "created": 1, "updated": 1, "errors": 0,
     "results": [{ "sku": "TEE-RED-M", "status": "updated", "productId": "…", "variantId": "…" }, …] }`}</Pre>
         <p>A SKU that exists is updated (matching ignores upper/lower case); a new one creates a product. Each row succeeds or fails on its own.</p>
+        <p>
+          A row can carry every item detail. Fields left out stay as they are; <Code>null</Code> clears them. Amounts are in cents and sale days are in the store’s
+          time zone.
+        </p>
+        <Pre>{`{ "sku": "108346", "name": "Yuri Nuri Marine Collagen Daily",
+  "description": "Anti-Aging Serum, 1.01 fl oz, 2-pack",
+  "category": "Beauty & Personal Care", "category2": "Beauty", "condition": "New",
+  "priceMinor": 2800, "costMinor": 1150,
+  "salePriceMinor": 2400, "saleStartsOn": "2027-01-02", "saleEndsOn": "2027-01-09",
+  "retailMinor": 3999, "weightLb": 0.4, "lengthIn": 5, "widthIn": 3, "heightIn": 2,
+  "barcodes": ["5056884100423"], "vendorName": "Costco", "vendorSku": "2102491",
+  "onHand": 1, "status": "active",
+  "imageUrls": ["https://images.example.com/108346-1.jpg"] }`}</Pre>
+        <ul className="list-disc space-y-1 pl-5">
+          <li>
+            <Code>salePriceMinor</Code> is charged at the register while the sale is on (from <Code>saleStartsOn</Code> to <Code>saleEndsOn</Code>, either optional).
+          </li>
+          <li>
+            <Code>vendorName</Code> becomes the item’s main vendor; a new name is added to Suppliers. <Code>vendorSku</Code> is the vendor’s item number.
+          </li>
+          <li>
+            <Code>onHand</Code> sets the quantity at the store (not added), as one stock adjustment. With more than one store, send <Code>locationId</Code> with the request.
+          </li>
+          <li>
+            <Code>imageUrls</Code> are the item’s photo links, main first, and replace the links sent before. Ample shows them straight from your image host and never
+            downloads them: https on a named host only, at most 10 photos per item counting ones uploaded in Ample.
+          </li>
+          <li>
+            To remove an item, send it with <Code>{'"status": "archived"'}</Code>. Archived items keep their sales history; nothing is deleted.
+          </li>
+        </ul>
+        <p>
+          The same endpoints are described for tools in <Code>GET /api/openapi.json</Code> (OpenAPI 3.1), which needs no key.
+        </p>
         <p className="font-medium text-stone-900">Set stock levels</p>
         <Pre>{`POST /integrations/inventory/levels
 {
