@@ -6,6 +6,7 @@ export interface CatalogVariant {
   productName: string;
   name: string;
   sku: string | null;
+  /** What the register charges today: the sale price while one is in effect (filled from `currentPriceMinor`). */
   priceMinor: number;
   trackInventory: boolean;
   barcodes: string[];
@@ -17,8 +18,9 @@ export async function downloadCatalog(api: ApiClient, pageSize = 2000): Promise<
   let after: string | null = null;
   do {
     const query: string = `?limit=${pageSize}${after ? `&after=${after}` : ''}`;
-    const page: { variants: CatalogVariant[]; next: string | null } = await api.get(`/catalog/variants${query}`);
-    all.push(...page.variants);
+    const page: { variants: (CatalogVariant & { currentPriceMinor?: number })[]; next: string | null } = await api.get(`/catalog/variants${query}`);
+    // Servers before sale prices send only the regular price.
+    all.push(...page.variants.map(({ currentPriceMinor, ...v }) => ({ ...v, priceMinor: currentPriceMinor ?? v.priceMinor })));
     after = page.next;
   } while (after);
   return all;

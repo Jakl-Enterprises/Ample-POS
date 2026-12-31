@@ -1,3 +1,4 @@
+import { currentPriceSql, storeToday } from '../catalog/sale-price';
 import { Body, ConflictException, Controller, Delete, Get, HttpCode, NotFoundException, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import { schema } from '@pos/db';
 import { hasPermission } from '@pos/modules';
@@ -122,7 +123,14 @@ export class HeldSalesController {
     const p = schema.products;
     const sellable = variantIds.length
       ? await this.db.tx
-          .select({ id: v.id, name: v.name, sku: v.sku, priceMinor: v.priceMinor, product: p.name })
+          .select({
+            id: v.id,
+            name: v.name,
+            sku: v.sku,
+            // Today's price: the sale price while one is in effect.
+            priceMinor: currentPriceSql(await storeToday(this.db, held.locationId)),
+            product: p.name,
+          })
           .from(v)
           .innerJoin(p, eq(p.id, v.productId))
           .where(and(inArray(v.id, variantIds), eq(v.status, 'active'), eq(p.status, 'active')))

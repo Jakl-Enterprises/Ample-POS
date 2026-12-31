@@ -22,8 +22,12 @@ export interface CatalogHit {
   variantId: string;
   label: string;
   sku: string | null;
+  /** Today's price: the sale price while one is in effect. */
   priceMinor: number;
 }
+
+/** The register charges today's price: the sale price while one is in effect (`currentPriceMinor`). */
+const today = (v: { priceMinor: number; currentPriceMinor?: number }) => v.currentPriceMinor ?? v.priceMinor;
 
 /** Exact barcode/SKU match first, otherwise a name search. */
 export async function findProducts(tenantId: string, query: string): Promise<Result<CatalogHit[]>> {
@@ -31,21 +35,21 @@ export async function findProducts(tenantId: string, query: string): Promise<Res
     const q = query.trim();
     if (!q) return [];
     try {
-      const v = await api<{ id: string; name: string; sku: string | null; priceMinor: number; product: { name: string } }>(
+      const v = await api<{ id: string; name: string; sku: string | null; priceMinor: number; currentPriceMinor?: number; product: { name: string } }>(
         `/catalog/lookup?code=${encodeURIComponent(q)}`,
         { tenantId },
       );
-      return [{ variantId: v.id, label: v.name === 'Default' ? v.product.name : `${v.product.name} — ${v.name}`, sku: v.sku, priceMinor: v.priceMinor }];
+      return [{ variantId: v.id, label: v.name === 'Default' ? v.product.name : `${v.product.name} — ${v.name}`, sku: v.sku, priceMinor: today(v) }];
     } catch (err) {
       if (!(err instanceof ApiError && err.status === 404)) throw err;
     }
     const { products } = await api<{
-      products: { name: string; variants: { id: string; name: string; sku: string | null; priceMinor: number; status: string }[] }[];
+      products: { name: string; variants: { id: string; name: string; sku: string | null; priceMinor: number; currentPriceMinor?: number; status: string }[] }[];
     }>(`/catalog/products?search=${encodeURIComponent(q)}&limit=20`, { tenantId });
     return products.flatMap((p) =>
       p.variants
         .filter((v) => v.status === 'active')
-        .map((v) => ({ variantId: v.id, label: v.name === 'Default' ? p.name : `${p.name} — ${v.name}`, sku: v.sku, priceMinor: v.priceMinor })),
+        .map((v) => ({ variantId: v.id, label: v.name === 'Default' ? p.name : `${p.name} — ${v.name}`, sku: v.sku, priceMinor: today(v) })),
     );
   });
 }
@@ -102,7 +106,8 @@ export async function discardHeldSale(tenantId: string, id: string): Promise<Res
 export interface QuickKeyItem {
   id: string;
   name: string;
-  variants: { id: string; name: string; sku: string | null; priceMinor: number }[];
+  /** `priceMinor` is today's price (the sale price while one is in effect). */
+  variants: { id: string; name: string; sku: string | null; priceMinor: number; currentPriceMinor?: number }[];
 }
 
 export interface QuickKeys {
@@ -112,14 +117,19 @@ export interface QuickKeys {
   more: boolean;
 }
 
+/** The buttons' prices as the register charges them today. */
+function withTodaysPrices(keys: QuickKeys): QuickKeys {
+  return { ...keys, items: keys.items.map((i) => ({ ...i, variants: i.variants.map((v) => ({ ...v, priceMinor: today(v) })) })) };
+}
+
 /** The register's product buttons. */
 export async function quickKeys(tenantId: string): Promise<Result<QuickKeys>> {
-  return call(() => api<QuickKeys>('/catalog/quick-keys', { tenantId }));
+  return call(async () => withTodaysPrices(await api<QuickKeys>('/catalog/quick-keys', { tenantId })));
 }
 
 /** Sets the register's buttons: exactly these products, in this order (needs `catalog.manage`). */
 export async function saveQuickKeys(tenantId: string, productIds: string[]): Promise<Result<QuickKeys>> {
-  return call(() => api<QuickKeys>('/catalog/quick-keys', { tenantId, method: 'PUT', body: { productIds } }));
+  return call(async () => withTodaysPrices(await api<QuickKeys>('/catalog/quick-keys', { tenantId, method: 'PUT', body: { productIds } })));
 }
 
 /** Active products matching a search, to add as register buttons. */
@@ -131,7 +141,7 @@ export async function findButtonProducts(tenantId: string, search: string): Prom
       { tenantId },
     );
     return res.products
-      .map((p) => ({ id: p.id, name: p.name, variants: p.variants.filter((v) => v.status === 'active').map(({ id, name, sku, priceMinor }) => ({ id, name, sku, priceMinor })) }))
+      .map((p) => ({ id: p.id, name: p.name, variants: p.variants.filter((v) => v.status === 'active').map((v) => ({ id: v.id, name: v.name, sku: v.sku, priceMinor: today(v) })) }))
       .filter((p) => p.variants.length > 0);
   });
 }
