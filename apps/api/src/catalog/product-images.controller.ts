@@ -98,7 +98,8 @@ export class ProductImagesController {
       })
       .from(i)
       .where(eq(i.id, imageId));
-    if (!row) throw new NotFoundException("Image not found");
+    // A linked photo has no bytes here: browsers load it from its own host (`url` in the list).
+    if (!row?.data) throw new NotFoundException("Image not found");
     res.setHeader("X-Content-Type-Options", "nosniff");
     // An image never changes once saved (a new upload gets a new id), so it can be kept a while.
     res.setHeader("Cache-Control", "private, max-age=86400, immutable");
@@ -243,6 +244,8 @@ export class ProductImagesController {
         position: i.position,
         width: i.width,
         height: i.height,
+        /** Set for a linked photo, which browsers load straight from its host. */
+        url: i.externalUrl,
       })
       .from(i)
       .where(eq(i.productId, productId))

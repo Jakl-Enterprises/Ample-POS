@@ -218,10 +218,13 @@ export const productImages = pgTable('product_images', {
   productId: uuid('product_id').notNull(),
   position: integer('position').notNull(),
   contentType: text('content_type').notNull().default('image/webp'),
-  bytes: bytea('bytes').notNull(),
-  thumb: bytea('thumb').notNull(),
-  width: integer('width').notNull(),
-  height: integer('height').notNull(),
+  /** The photo kept here (WebP), or null for a linked photo (`externalUrl`, migration 0059). */
+  bytes: bytea('bytes'),
+  thumb: bytea('thumb'),
+  width: integer('width'),
+  height: integer('height'),
+  /** A photo on an image host: browsers load it from there; the server never fetches it. */
+  externalUrl: text('external_url'),
   createdBy: uuid('created_by'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });

@@ -216,6 +216,8 @@ export interface ItemRow {
   status: 'active' | 'archived';
   version: number;
   imageId: string | null;
+  /** The main photo's link when it's a linked photo. */
+  imageUrl: string | null;
   variantCount: number;
   sku: string | null;
   barcode: string | null;
@@ -235,8 +237,11 @@ export interface ItemsSummary {
 export interface ProductImage {
   id: string;
   position: number;
-  width: number;
-  height: number;
+  /** Null for a linked photo (its size isn't known). */
+  width: number | null;
+  height: number | null;
+  /** A linked photo's address on its image host (shown straight from there); null for one uploaded here. */
+  url: string | null;
 }
 
 export interface StockLevel {

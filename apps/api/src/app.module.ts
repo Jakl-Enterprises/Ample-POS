@@ -82,6 +82,7 @@ import { ApiEvents } from './core/api-events';
 import { ApiKeysController } from './developer/api-keys.controller';
 import { EventsController } from './developer/events.controller';
 import { IntegrationsController } from './developer/integrations.controller';
+import { OpenApiController } from './developer/openapi.controller';
 import { safeWebhookFetch, WEBHOOK_FETCH, WebhookDispatcher } from './developer/webhook-dispatcher';
 import { WebhookEndpointsController } from './developer/webhooks.controller';
 import { DeviceSessionController } from './platform/device-session.controller';
@@ -157,6 +158,7 @@ export class AppModule {
         EventsController,
         WebhookEndpointsController,
         IntegrationsController,
+        OpenApiController,
         TerminalController,
       ],
       providers: [

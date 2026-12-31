@@ -175,9 +175,10 @@ export function ItemsTable({
                   </td>
                   <td className="py-2">
                     {i.imageId ? (
-                      // Served through our own route with the member's session; small WebP copies.
+                      // Uploaded photos come through our own route with the member's session (small WebP copies); linked ones straight from their host.
                       <img
-                        src={`/b/${tenantId}/catalog/images/${i.imageId}?size=thumb`}
+                        src={i.imageUrl ?? `/b/${tenantId}/catalog/images/${i.imageId}?size=thumb`}
+                        referrerPolicy="no-referrer"
                         alt=""
                         width={48}
                         height={48}
