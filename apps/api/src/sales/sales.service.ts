@@ -1,3 +1,4 @@
+import { currentPrice, onSale, storeToday } from '../catalog/sale-price';
 import { BadGatewayException, BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { schema, type CustomerAccount } from '@pos/db';
 import { hasPermission } from '@pos/modules';
@@ -322,9 +323,16 @@ export class SalesService {
     });
     if (unavailable.length) throw new BadRequestException('Some items are no longer for sale. Refresh the catalog and try again.');
 
+    // Today's catalog price: the sale price while one is in effect at this store.
+    const today = await storeToday(this.db, session.locationId);
+    const catalog = (variant: (typeof variants)[number]['variant']) => ({
+      id: variant.id,
+      priceMinor: currentPrice(variant, today),
+      saleMinor: onSale(variant, today) ? variant.salePriceMinor : null,
+    });
     // A typed price only counts as an override when it differs from the catalog price.
     const overrideFor = (line: { variantId: string; unitPriceMinor?: number }) =>
-      line.unitPriceMinor !== undefined && line.unitPriceMinor !== byId.get(line.variantId)!.variant.priceMinor ? line.unitPriceMinor : undefined;
+      line.unitPriceMinor !== undefined && line.unitPriceMinor !== catalog(byId.get(line.variantId)!.variant).priceMinor ? line.unitPriceMinor : undefined;
     const overridden = itemInputs.filter(({ line }) => overrideFor(line) !== undefined);
     if ((overridden.length || customInputs.length) && !hasPermission(currentTenant().permissions, 'pos.price_override')) {
       throw new ForbiddenException('Missing permission: pos.price_override');
@@ -343,7 +351,7 @@ export class SalesService {
       const v = byId.get(line.variantId)!;
       try {
         const override = overrideFor(line);
-        return { line, v, position, override, ...this.priceItem(v.variant, line.quantity, line.discountMinor, pricing, taxRateBps, override) };
+        return { line, v, position, override, ...this.priceItem(catalog(v.variant), line.quantity, line.discountMinor, pricing, taxRateBps, override) };
       } catch (err) {
         throw new BadRequestException(`${v.productName}: ${(err as Error).message}`);
       }
@@ -401,7 +409,7 @@ export class SalesService {
         quantity: line.quantity,
         unitPriceMinor,
         priceLevel,
-        originalPriceMinor: override === undefined ? null : v.variant.priceMinor,
+        originalPriceMinor: override === undefined ? null : catalog(v.variant).priceMinor,
         customerDiscountMinor,
         discountMinor: price.discountMinor,
         taxMinor: price.taxMinor,
@@ -515,9 +523,13 @@ export class SalesService {
     return { priceLevel, discountBps: c.discountBps || null, levelPrices };
   }
 
-  /** One item line at the customer's prices. `manualDiscountMinor` is what the cashier took off. */
+  /**
+   * One item line at the customer's prices. `manualDiscountMinor` is what the cashier took off. `variant.priceMinor`
+   * is today's catalog price; a customer on a price level pays their level's price, or the sale price
+   * (`saleMinor`, while one is in effect) when that's lower.
+   */
   private priceItem(
-    variant: { id: string; priceMinor: number },
+    variant: { id: string; priceMinor: number; saleMinor?: number | null },
     quantity: number,
     manualDiscountMinor: number,
     pricing: Awaited<ReturnType<SalesService['customerPricing']>>,
@@ -525,7 +537,8 @@ export class SalesService {
     /** A price the cashier typed: used as is, instead of the catalog or level price. */
     overrideMinor?: number,
   ) {
-    const levelPrice = overrideMinor === undefined ? pricing.levelPrices.get(variant.id) : undefined;
+    const level = overrideMinor === undefined ? pricing.levelPrices.get(variant.id) : undefined;
+    const levelPrice = level !== undefined && variant.saleMinor != null && variant.saleMinor < level ? undefined : level;
     const unitPriceMinor = overrideMinor ?? levelPrice ?? variant.priceMinor;
     const gross = unitPriceMinor * quantity;
     if (manualDiscountMinor > gross) throw new RangeError('Discount must be between zero and the line amount');
@@ -545,9 +558,10 @@ export class SalesService {
     if (!items.length) return;
     // Custom items and typed prices keep their price; only the customer's discount % changes.
     const fixed = (l: (typeof items)[number]) => !l.variantId || l.originalPriceMinor !== null;
-    const variants = await this.db.tx
-      .select({ id: schema.productVariants.id, priceMinor: schema.productVariants.priceMinor })
-      .from(schema.productVariants)
+    const v = schema.productVariants;
+    const rows = await this.db.tx
+      .select({ id: v.id, priceMinor: v.priceMinor, salePriceMinor: v.salePriceMinor, saleStartsOn: v.saleStartsOn, saleEndsOn: v.saleEndsOn })
+      .from(v)
       .where(
         items.some((l) => !fixed(l))
           ? inArray(
@@ -556,7 +570,10 @@ export class SalesService {
             )
           : sql`false`,
       );
-    const byId = new Map(variants.map((v) => [v.id, v]));
+    const today = await storeToday(this.db, sale.locationId);
+    const byId = new Map(
+      rows.map((r) => [r.id, { id: r.id, priceMinor: currentPrice(r, today), saleMinor: onSale(r, today) ? r.salePriceMinor : null }]),
+    );
     const pricing = await this.customerPricing(customerId, [...byId.keys()]);
     for (const l of items) {
       const manual = l.discountMinor - l.customerDiscountMinor - l.rewardMinor;

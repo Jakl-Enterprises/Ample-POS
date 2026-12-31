@@ -1,7 +1,7 @@
 // Drizzle table definitions mirroring migrations/*.sql. The SQL files are the
 // source of truth (they also carry RLS policies and grants); keep these in step.
 import { sql } from 'drizzle-orm';
-import { bigint, boolean, customType, date, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { bigint, boolean, customType, date, integer, jsonb, numeric, pgTable, primaryKey, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
 
@@ -168,6 +168,10 @@ export const products = pgTable('products', {
   name: text('name').notNull(),
   description: text('description'),
   category: text('category'),
+  /** A second category, e.g. a sub-category (migration 0058). */
+  category2: text('category2'),
+  /** New, Open box, Used… (free text). */
+  condition: text('condition'),
   status: text('status', { enum: ['active', 'archived'] })
     .notNull()
     .default('active'),
@@ -187,6 +191,16 @@ export const productVariants = pgTable('product_variants', {
   sku: text('sku'),
   priceMinor: bigint('price_minor', { mode: 'number' }).notNull(),
   costMinor: bigint('cost_minor', { mode: 'number' }),
+  /** Charged instead of the price while in effect: from `saleStartsOn` to `saleEndsOn` (store days, inclusive; either open-ended). */
+  salePriceMinor: bigint('sale_price_minor', { mode: 'number' }),
+  saleStartsOn: date('sale_starts_on', { mode: 'string' }),
+  saleEndsOn: date('sale_ends_on', { mode: 'string' }),
+  /** The retail ("compare at") price, for tags and the web store; never charged. */
+  retailMinor: bigint('retail_minor', { mode: 'number' }),
+  weightLb: numeric('weight_lb', { mode: 'number' }),
+  lengthIn: numeric('length_in', { mode: 'number' }),
+  widthIn: numeric('width_in', { mode: 'number' }),
+  heightIn: numeric('height_in', { mode: 'number' }),
   trackInventory: boolean('track_inventory').notNull().default(true),
   status: text('status', { enum: ['active', 'archived'] })
     .notNull()

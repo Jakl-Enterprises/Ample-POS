@@ -1,3 +1,4 @@
+import { onSale, storeToday } from '../catalog/sale-price';
 import { Body, ConflictException, Controller, Delete, Get, HttpCode, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { CUSTOMER_ACCOUNTS, schema } from '@pos/db';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
@@ -156,11 +157,16 @@ export class CustomersController {
     const level = c.priceLevel && c.priceLevel > 1 ? c.priceLevel : null;
     const prices: Record<string, number> = {};
     if (level && q.variantIds.length) {
+      const vp = schema.variantPrices;
+      const v = schema.productVariants;
+      const today = await storeToday(this.db);
       const rows = await this.db.tx
-        .select({ variantId: schema.variantPrices.variantId, priceMinor: schema.variantPrices.priceMinor })
-        .from(schema.variantPrices)
-        .where(and(inArray(schema.variantPrices.variantId, q.variantIds), eq(schema.variantPrices.level, level)));
-      for (const r of rows) prices[r.variantId] = r.priceMinor;
+        .select({ variantId: vp.variantId, priceMinor: vp.priceMinor, variant: { priceMinor: v.priceMinor, salePriceMinor: v.salePriceMinor, saleStartsOn: v.saleStartsOn, saleEndsOn: v.saleEndsOn } })
+        .from(vp)
+        .innerJoin(v, eq(v.id, vp.variantId))
+        .where(and(inArray(vp.variantId, q.variantIds), eq(vp.level, level)));
+      // A lower sale price beats the level's price (as the sale prices it); the register then shows the sale price.
+      for (const r of rows) if (!(onSale(r.variant, today) && r.variant.salePriceMinor! < r.priceMinor)) prices[r.variantId] = r.priceMinor;
     }
     const levelName = level ? ((await this.details.levelNames()).find((l) => l.level === level)?.name ?? `Price ${level}`) : null;
     return { priceLevel: level, levelName, discountBps: c.discountBps || null, prices };

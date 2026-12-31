@@ -1044,6 +1044,14 @@ a business's data in from another system, starting with **QuickBooks POS**.
   keeping the cashier's discounts; once money is taken, prices stay. The web
   register previews it (`GET /customers/:id/pricing?variantIds=`), and receipts
   say "Wholesale prices · 10% customer discount".
+- **Sale prices:** a variant's sale price (`sale_price_minor`) is charged
+  instead of its regular price while it's in effect: from `sale_starts_on` to
+  `sale_ends_on`, both inclusive and either open-ended, counted in the store's
+  time zone. A customer on a price level pays the lower of their level's price
+  and the sale price. Catalog reads give the registers today's price as
+  `currentPriceMinor` (with `onSale`); `priceMinor` stays the regular price.
+  Variants also keep a retail ("compare at") price, weight (lb) and dimensions
+  (in), and products a second category and a condition (migration 0058).
 - **Reorder suggestions** (Purchasing → *Reorder suggestions*,
   `GET /purchase-orders/reorder?locationId=`): items at or below their reorder
   point at a location once open orders (drafts included) are counted, grouped

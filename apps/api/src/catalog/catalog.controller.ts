@@ -20,10 +20,33 @@ import { RequireModule, RequirePermission } from '../core/decorators';
 import { Events } from '../core/events';
 import { currentTenant } from '../core/request-context';
 import { ZodPipe } from '../core/zod';
+import { currentPrice, currentPriceSql, onSale, storeToday } from './sale-price';
 
 const money = z.number().int().min(0).max(1_000_000_000_00);
 const barcode = z.string().trim().regex(/^[!-~]{1,64}$/, 'printable characters only, max 64');
 const optionalText = (max: number) => z.string().trim().max(max).nullable().optional();
+/** A calendar day, YYYY-MM-DD. */
+const day = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'a date as YYYY-MM-DD')
+  .refine((d) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && new Date(`${d}T00:00:00Z`).toISOString().startsWith(d), 'not a real date');
+/** Pounds or inches, up to three decimals. */
+const measure = z.number().min(0).max(1_000_000);
+/** Sale price, retail price, weight and dimensions: the same on create and update. */
+const variantExtras = {
+  /** Charged instead of the price while in effect (see sale-price.ts). */
+  salePriceMinor: money.nullable().optional(),
+  saleStartsOn: day.nullable().optional(),
+  saleEndsOn: day.nullable().optional(),
+  retailMinor: money.nullable().optional(),
+  weightLb: measure.nullable().optional(),
+  lengthIn: measure.nullable().optional(),
+  widthIn: measure.nullable().optional(),
+  heightIn: measure.nullable().optional(),
+};
+const saleDatesInOrder = (v: { saleStartsOn?: string | null; saleEndsOn?: string | null }) =>
+  !v.saleStartsOn || !v.saleEndsOn || v.saleEndsOn >= v.saleStartsOn;
+const SALE_DATES_MESSAGE = 'The sale can’t end before it starts';
 
 const variantInput = z.object({
   name: z.string().trim().min(1).max(100).default('Default'),
@@ -32,12 +55,15 @@ const variantInput = z.object({
   costMinor: money.nullable().optional(),
   trackInventory: z.boolean().default(true),
   barcodes: z.array(barcode).max(20).default([]),
-});
+  ...variantExtras,
+}).refine(saleDatesInOrder, { message: SALE_DATES_MESSAGE, path: ['saleEndsOn'] });
 
 const createProductBody = z.object({
   name: z.string().trim().min(1).max(200),
   description: optionalText(5000),
   category: optionalText(100),
+  category2: optionalText(100),
+  condition: optionalText(50),
   quickKey: z.boolean().default(false),
   variants: z.array(variantInput).min(1).max(100),
 });
@@ -47,6 +73,8 @@ const updateProductBody = z.object({
   name: z.string().trim().min(1).max(200).optional(),
   description: optionalText(5000),
   category: optionalText(100),
+  category2: optionalText(100),
+  condition: optionalText(50),
   status: z.enum(['active', 'archived']).optional(),
   quickKey: z.boolean().optional(),
 });
@@ -71,6 +99,7 @@ const updateVariantBody = z.object({
   status: z.enum(['active', 'archived']).optional(),
   /** Replaces the variant's barcodes when present. */
   barcodes: z.array(barcode).max(20).optional(),
+  ...variantExtras,
 });
 
 const exportQuery = z.object({
@@ -151,7 +180,14 @@ export class CatalogController {
     const shown = products.slice(0, QUICK_KEYS_LIMIT);
     const variants = shown.length
       ? await this.db.tx
-          .select({ id: v.id, productId: v.productId, name: v.name, sku: v.sku, priceMinor: v.priceMinor })
+          .select({
+            id: v.id,
+            productId: v.productId,
+            name: v.name,
+            sku: v.sku,
+            priceMinor: v.priceMinor,
+            currentPriceMinor: currentPriceSql(await storeToday(this.db)),
+          })
           .from(v)
           .where(and(inArray(v.productId, shown.map((x) => x.id)), eq(v.status, 'active')))
           .orderBy(asc(v.position), asc(v.createdAt), asc(v.id))
@@ -217,6 +253,7 @@ export class CatalogController {
         name: v.name,
         sku: v.sku,
         priceMinor: v.priceMinor,
+        currentPriceMinor: currentPriceSql(await storeToday(this.db)),
         trackInventory: v.trackInventory,
       })
       .from(v)
@@ -269,6 +306,8 @@ export class CatalogController {
         name: body.name,
         description: body.description ?? null,
         category: body.category ?? null,
+        category2: body.category2 ?? null,
+        condition: body.condition ?? null,
         quickKey: body.quickKey,
         quickKeyPosition: body.quickKey ? NEXT_BUTTON : null,
       })
@@ -318,6 +357,10 @@ export class CatalogController {
   async updateVariant(@Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(updateVariantBody)) body: z.infer<typeof updateVariantBody>) {
     const { version, barcodes, ...fields } = body;
     const v = schema.productVariants;
+    if (fields.saleStartsOn !== undefined || fields.saleEndsOn !== undefined) {
+      const [current] = await this.db.tx.select({ saleStartsOn: v.saleStartsOn, saleEndsOn: v.saleEndsOn }).from(v).where(eq(v.id, id));
+      if (current && !saleDatesInOrder({ ...current, ...fields })) throw new BadRequestException({ message: SALE_DATES_MESSAGE, issues: [{ path: 'saleEndsOn', message: SALE_DATES_MESSAGE }] });
+    }
     const [updated] = await this.db.tx
       .update(v)
       .set({ ...fields, version: sql`${v.version} + 1`, updatedAt: new Date() })
@@ -343,6 +386,14 @@ export class CatalogController {
         sku: input.sku ?? null,
         priceMinor: input.priceMinor,
         costMinor: input.costMinor ?? null,
+        salePriceMinor: input.salePriceMinor ?? null,
+        saleStartsOn: input.saleStartsOn ?? null,
+        saleEndsOn: input.saleEndsOn ?? null,
+        retailMinor: input.retailMinor ?? null,
+        weightLb: input.weightLb ?? null,
+        lengthIn: input.lengthIn ?? null,
+        widthIn: input.widthIn ?? null,
+        heightIn: input.heightIn ?? null,
         trackInventory: input.trackInventory,
         position,
       })
@@ -381,8 +432,11 @@ export class CatalogController {
       .where(eq(schema.productVariants.id, id));
     if (!row) throw new NotFoundException('Variant not found');
     const barcodes = await this.barcodesFor([id]);
+    const today = await storeToday(this.db);
     return {
       ...row.variant,
+      currentPriceMinor: currentPrice(row.variant, today),
+      onSale: onSale(row.variant, today),
       barcodes: barcodes.get(id) ?? [],
       product: { id: row.product.id, name: row.product.name, status: row.product.status },
     };
@@ -397,9 +451,12 @@ export class CatalogController {
       // id breaks ties so the order is stable (variants created together share created_at).
       .orderBy(asc(schema.productVariants.position), asc(schema.productVariants.createdAt), asc(schema.productVariants.id));
     const barcodes = await this.barcodesFor(variants.map((v) => v.id));
+    const today = await storeToday(this.db);
     return products.map((p) => ({
       ...p,
-      variants: variants.filter((v) => v.productId === p.id).map((v) => ({ ...v, barcodes: barcodes.get(v.id) ?? [] })),
+      variants: variants
+        .filter((v) => v.productId === p.id)
+        .map((v) => ({ ...v, currentPriceMinor: currentPrice(v, today), onSale: onSale(v, today), barcodes: barcodes.get(v.id) ?? [] })),
     }));
   }
 
